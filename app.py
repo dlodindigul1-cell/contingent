@@ -2703,7 +2703,7 @@ def admin_import_run(kind):
         if kind == "schema":
             importer.do_schema()
             return jsonify({"success": True, "message": "Database அட்டவணைகள் தயார்", "skipped": [], "skipped_count": 0})
-        if kind not in importer.IMPORTERS:
+        if kind not in importer.IMPORTERS and kind != "leave_records":
             return jsonify({"success": False, "message": "தெரியாத வகை: " + kind}), 404
         f = request.files.get("file")
         raw = f.read() if f else b""
@@ -2711,6 +2711,11 @@ def admin_import_run(kind):
             return jsonify({"success": False, "message": "கோப்பு எதுவும் வரவில்லை"})
         if kind == "leave":
             res = importer.do_leave(raw, (request.form.get("month") or "").strip())
+        elif kind == "leave_records":
+            import leave_import
+            res = leave_import.do_leave_records(raw, dry=(request.form.get("dry") == "1"))
+            return jsonify({"success": True, "message": res["message"],
+                            "skipped": res["skipped"][:50], "skipped_count": len(res["skipped"])})
         else:
             res = importer.IMPORTERS[kind][0](raw)
         msg = f"{res['done']} பதிவுகள் ஏற்றப்பட்டன"

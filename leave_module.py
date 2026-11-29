@@ -610,3 +610,19 @@ def admin_record_delete():
         return jsonify(success=False, message='பதிவு தெரியவில்லை.')
     db.execute('DELETE FROM staff_leave_records WHERE id = %s', (rid,))
     return jsonify(success=True, message='நீக்கப்பட்டது.')
+
+
+@leave.post('/admin/api/leave-records/delete-range')
+def admin_records_delete_range():
+    """பழைய ஏற்றத்தை நீக்க. confirm இல்லையெனில் எண்ணிக்கை மட்டும் காட்டும்."""
+    d = _deny()
+    if d: return d
+    import leave_import
+    p = request.get_json(silent=True) or {}
+    try:
+        n, label = leave_import.delete_range(str(p.get('kind') or ''), p.get('from'), p.get('to'), p.get('month'), bool(p.get('confirm')))
+    except (ValueError, TypeError) as e:
+        return jsonify(success=False, message=str(e) or 'தேதிகளைச் சரியாகத் தேர்ந்தெடுக்கவும்.')
+    if not p.get('confirm'):
+        return jsonify(success=True, count=n, message=f'{label}: {n} பதிவுகள் உள்ளன.')
+    return jsonify(success=True, count=n, message=f'{label}: {n} பதிவுகள் நீக்கப்பட்டன.')
