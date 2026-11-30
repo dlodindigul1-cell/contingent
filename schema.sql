@@ -507,3 +507,10 @@ INSERT INTO library_staff (library_id, staff_name, staff_no, is_daily_wage, seq)
 INSERT INTO library_staff (library_id, staff_name, staff_no, is_daily_wage, seq)
   SELECT id, '', '', TRUE, 1 FROM libraries WHERE name = 'சோதனை நூலகம்'
   ON CONFLICT (library_id, seq) WHERE is_daily_wage DO NOTHING;
+
+-- அனுமதிக்கப்பட்ட சில்லறைச் செலவின PDF-ஐ நூலகர் பெற Admin மாதவாரியாக அனுமதிக்கும் பட்டியல்
+-- (10/2026 வரை உள்ள மாதங்கள் இல்லாமலே அனுமதிக்கப்பட்டவையாகக் கருதப்படும் — app.py: PDF_FREE_UPTO)
+CREATE TABLE IF NOT EXISTS expense_pdf_release (
+  month_year  TEXT PRIMARY KEY,
+  released_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);

@@ -103,7 +103,7 @@ def _ensure_schema():
 ADMIN_ONLY = {"getHomeHighlights", "getApprovedExpenseStatement", "getInactiveLibraries", "setLibrariesInactive", "saveNewspaperMasterList", "saveLibraryNewspaperMap", "assignNewspapersToLibraries",
               "saveWageRates", "saveHoliday", "deleteHoliday", "saveDailyWagePermissions",
               "getRegistrationStatus", "getClaimsForApproval", "getClaimForEdit", "adminSaveClaim",
-              "approveClaims", "revokeClaimApproval", "deleteClaim",
+              "approveClaims", "revokeClaimApproval", "deleteClaim", "getExpensePdfRelease", "setExpensePdfRelease",
               "getLateRegistrationPermissions", "grantLateRegistrationPermission", "revokeLateRegistrationPermission",
               "getLateRegistrationLog", "grantVoucherPermission", "revokeVoucherPermission",
               "getLibrarianReport", "getPayCenterExpenseReport", "getYearlySummaryReport",
@@ -563,15 +563,64 @@ def amount_in_words(amount):
     return text + " only"
 
 
+PDF_FREE_UPTO = (2026, 10)      # இந்த மாதம் (10/2026) வரை PDF அனுமதி வழக்கம்போல் தானாக உண்டு
+
+
+def _my_key(my):
+    m, y = str(my).strip().split("/")
+    return (int(y), int(m))
+
+
+def _pdf_released(my):
+    """இந்த மாதத்து அனுமதிக்கப்பட்ட சில்லறைச் செலவின PDF-ஐ நூலகர் பெறலாமா? (10/2026 வரை ஆம்; பின்னர் Admin அனுமதித்தால் மட்டும்)"""
+    try:
+        if _my_key(my) <= PDF_FREE_UPTO:
+            return True
+    except (ValueError, TypeError):
+        return False
+    try:
+        return bool(db.fetch_one("SELECT 1 FROM expense_pdf_release WHERE month_year = %s", (str(my).strip(),)))
+    except Exception:
+        app.logger.exception("expense_pdf_release படிக்க முடியவில்லை")
+        return False
+
+
+@rpc
+def getExpensePdfRelease(monthYear=None):
+    m = _month_or_now(monthYear)
+    try:
+        free = _my_key(m) <= PDF_FREE_UPTO
+    except (ValueError, TypeError):
+        free = False
+    row = None
+    if not free:
+        row = db.fetch_one("SELECT released_at FROM expense_pdf_release WHERE month_year = %s", (m,))
+    return {"success": True, "month": m, "monthLabel": _ta_month_label(m), "free": free,
+            "released": free or bool(row),
+            "releasedAt": row["released_at"].astimezone(IST).strftime("%d/%m/%Y %H:%M") if row else ""}
+
+
+@rpc
+def setExpensePdfRelease(monthYear, allow):
+    m = _month_or_now(monthYear)
+    if _my_key(m) <= PDF_FREE_UPTO:
+        return {"success": False, "message": "இந்த மாதம் ஏற்கனவே வழக்கம்போல் அனுமதிக்கப்பட்டது."}
+    if allow:
+        db.execute("INSERT INTO expense_pdf_release (month_year) VALUES (%s) ON CONFLICT (month_year) DO NOTHING", (m,))
+    else:
+        db.execute("DELETE FROM expense_pdf_release WHERE month_year = %s", (m,))
+    return getExpensePdfRelease(m)
+
+
 @rpc
 def getApprovedMonthsForLibrary(libraryName):
     """இந்த நூலகத்தின் அனுமதிக்கப்பட்ட மாதங்கள் (புதியது முதலில்)."""
     rows = db.fetch_all("SELECT month_year FROM claims WHERE library_name = %s AND approved "
                         "ORDER BY substr(month_year, 4, 4) DESC, substr(month_year, 1, 2) DESC",
                         (str(libraryName or "").strip(),))
-    months = [r["month_year"] for r in rows if in_active_fy(r["month_year"])]   # 2026-2027 நிதி ஆண்டு மட்டும்
+    months = [r["month_year"] for r in rows if in_active_fy(r["month_year"]) and _pdf_released(r["month_year"])]   # 2026-2027 நிதி ஆண்டு; PDF அனுமதி உள்ளவை மட்டும்
     if not months:
-        return {"success": False, "message": "இந்த நூலகத்துக்கு 2026-2027 நிதி ஆண்டில் அனுமதிக்கப்பட்ட மாதங்கள் எதுவும் இல்லை."}
+        return {"success": False, "message": "PDF பெற அனுமதிக்கப்பட்ட மாதம் எதுவும் இன்னும் இல்லை. மாவட்ட நூலக அலுவலகம் அனுமதித்த பின் பெறலாம்."}
     return {"success": True, "months": months}
 
 
@@ -691,6 +740,8 @@ def _email_report(libraryName, kind, monthYear, subject, build_pdf, filename, in
 def emailApprovedExpenseStatement(libraryName, monthYear):
     """அனுமதிக்கப்பட்ட சில்லறைச் செலவினம் PDF -> நூலகத்தின் பதிவு மின்னஞ்சலுக்கு."""
     name, my = str(libraryName or "").strip(), str(monthYear or "").strip()
+    if not session.get("admin") and not _pdf_released(my):
+        return {"success": False, "message": "இந்த மாதத்துக்கான PDF-ஐ மாவட்ட நூலக அலுவலகம் இன்னும் அனுமதிக்கவில்லை. அனுமதித்த பின் பெறலாம்."}
 
     def build():
         st = getApprovedExpenseStatement(name, my)
