@@ -24,8 +24,16 @@ main{max-width:520px;margin:16px auto;padding:0 12px 40px}
 .list{max-height:340px;overflow-y:auto}
 .it{display:flex;justify-content:space-between;gap:8px;padding:10px 14px;border-bottom:1px solid var(--line);background:#fff}
 .it small{display:block;color:var(--muted)}
+.it{align-items:center;border-left:5px solid var(--c,#1f5fae);background:var(--bg,#fff)}
+.it .ic{flex:none;width:38px;height:38px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:1.3rem;background:var(--ic,#e3edfb)}
+.it .nm{flex:1;min-width:0}.it .nm b{word-break:break-word}
+.it.permission{--c:#1f5fae;--bg:#f2f7ff;--ic:#d6e6fb}
+.it.casual{--c:#1e8a4c;--bg:#f0faf3;--ic:#cdeed8}
+.it.earned{--c:#d98300;--bg:#fff6ea;--ic:#ffe0b3}
+.it.religious{--c:#7a2fc0;--bg:#f8f1fe;--ic:#e5d0f8}
+.it.medical{--c:#c62828;--bg:#fff1f1;--ic:#fbcaca}
 .tag{flex:none;align-self:center;font-size:.8rem;text-align:center;border-radius:8px;padding:3px 8px;background:#e3edfb;color:#144a94}
-.tag.medical{background:#fde0e0;color:#a31616}.tag.earned{background:#ffeccd;color:#8a5a00}.tag.religious{background:#efe3fb;color:#5b1f94}.tag.casual{background:#dff3e6;color:#176237}
+.tag.permission{background:#d6e6fb;color:#144a94}.tag.medical{background:#fbcaca;color:#a31616}.tag.earned{background:#ffe0b3;color:#8a5a00}.tag.religious{background:#e5d0f8;color:#5b1f94}.tag.casual{background:#cdeed8;color:#176237}
 .exit{display:block;width:100%;margin-top:14px;padding:12px;border:0;border-radius:10px;background:#8c1d2c;color:#fff;font:inherit;font-size:1.05rem;font-weight:700;text-align:center;text-decoration:none;cursor:pointer}
 .exit:hover{background:#6f1623}
 .page{display:none}.page.on{display:block}
@@ -167,8 +175,9 @@ async function loadToday(){
   const j = await api('/leave/api/today');
   if (!j.success){ $('#todayList').innerHTML = '<div class="it">' + esc(j.message || 'பிழை') + '</div>'; return; }
   $('#todayCount').textContent = j.count + ' பேர்';
+  const ICONS = {permission:'⏰', casual:'📆', earned:'🗓️', religious:'🙏', medical:'🩺'};
   $('#todayList').innerHTML = j.rows.length ? j.rows.map(r =>
-    '<div class="it"><div><b>' + esc(r.label) + '</b><small>' + esc(r.library) + '</small></div><div class="tag ' + esc(r.type) + '">' +
+    '<div class="it ' + esc(r.type) + '"><span class="ic">' + (ICONS[r.type] || '📅') + '</span><div class="nm"><b>' + esc(r.label) + '</b><small>' + esc(r.library) + '</small></div><div class="tag ' + esc(r.type) + '">' +
     esc(r.typeLabel) + '<br>' + esc(r.type === 'permission' ? 'அனுமதி' : r.detail) + '</div></div>').join('')
     : '<div class="it">இன்று யாரும் விடுப்பில் இல்லை.</div>';
 }
