@@ -113,6 +113,16 @@ label{display:block;font-weight:600;margin:0 0 5px}
 .lvtoday h3{margin:0;padding:8px 12px;background:var(--sky);font-size:.95rem;color:var(--navy);display:flex;justify-content:space-between}
 .lvlist{max-height:220px;overflow-y:auto;font-size:.9rem}
 .lvlist div{display:flex;justify-content:space-between;gap:8px;padding:7px 12px;border-top:1px solid var(--line)}
+.lvlist div.lv{align-items:center;border-left:5px solid var(--c,#1f5fae);background:var(--bg,#fff)}
+.lvlist .ic{flex:none;width:34px;height:34px;border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:1.15rem;background:var(--ic,#e3edfb);font-style:normal}
+.lvlist .nm{flex:1;min-width:0}
+.lvlist div.permission{--c:#1f5fae;--bg:#f2f7ff;--ic:#d6e6fb}
+.lvlist div.casual{--c:#1e8a4c;--bg:#f0faf3;--ic:#cdeed8}
+.lvlist div.earned{--c:#d98300;--bg:#fff6ea;--ic:#ffe0b3}
+.lvlist div.religious{--c:#7a2fc0;--bg:#f8f1fe;--ic:#e5d0f8}
+.lvlist div.medical{--c:#c62828;--bg:#fff1f1;--ic:#fbcaca}
+.lvlist em.permission{background:#d6e6fb;color:#144a94}.lvlist em.casual{background:#cdeed8;color:#176237}.lvlist em.earned{background:#ffe0b3;color:#8a5a00}.lvlist em.religious{background:#e5d0f8;color:#5b1f94}.lvlist em.medical{background:#fbcaca;color:#a31616}
+.lvlist em{text-align:center}
 .lvlist small{color:var(--muted);display:block}.lvlist em{font-style:normal;flex:none;font-size:.8rem;background:#e3edfb;color:#144a94;border-radius:6px;padding:1px 8px;align-self:center}
 @media (max-width:860px){.rcol{position:static}}
 
@@ -315,11 +325,13 @@ details.panel[open]>summary{border-bottom:1px solid var(--line)}
 (function(){
   var list = document.getElementById('lvList'), cnt = document.getElementById('lvCount');
   function esc(v){ return String(v == null ? '' : v).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+  var ICONS = {permission:'⏰', casual:'📆', earned:'🗓️', religious:'🙏', medical:'🩺'};
   fetch('/leave/api/today').then(function(r){ return r.json(); }).then(function(j){
     if (!j.success){ list.innerHTML = '<div>—</div>'; return; }
     cnt.textContent = j.count + ' பேர்';
     list.innerHTML = j.rows.length ? j.rows.map(function(r){
-      return '<div><span><b>' + esc(r.label) + '</b><small>' + esc(r.library) + '</small></span><em>' + esc(r.typeLabel) + '</em></div>'; }).join('')
+      var t = esc(r.type), ic = ICONS[r.type] || '📅';
+      return '<div class="lv ' + t + '"><i class="ic">' + ic + '</i><span class="nm"><b>' + esc(r.label) + '</b><small>' + esc(r.library) + '</small></span><em class="' + t + '">' + esc(r.typeLabel) + (r.type !== 'permission' && r.detail ? '<br>' + esc(r.detail) : '') + '</em></div>'; }).join('')
       : '<div>இன்று யாரும் விடுப்பில் இல்லை.</div>';
   }).catch(function(){ list.innerHTML = '<div>—</div>'; });
 })();
