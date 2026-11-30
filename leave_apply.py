@@ -40,6 +40,56 @@ def _s(v, n=500):
     return str(v or '').strip()[:n]
 
 
+def _mergeable(a, b, hm):
+    """a-க்குப் பின் வரும் b, அதே வகையின் தொடர்ச்சியான விடுப்பா? (இடையில் வார / அரசு விடுமுறை மட்டும் இருந்தாலும் தொடர்ச்சி)
+    தற்செயல் அரை நாள் பதிவுகளும், ஆண்டு மாறும் தற்செயல் / மத விடுப்பும் இணைக்கப்படாது."""
+    if a['leave_type'] != b['leave_type']:
+        return False
+    t = a['leave_type']
+    if t == 'casual' and (a['day_part'] != 'FULL' or b['day_part'] != 'FULL'):
+        return False
+    if t in ('casual', 'religious') and a['end_date'].year != b['start_date'].year:
+        return False
+    d = a['end_date'] + dt.timedelta(days=1)
+    while d < b['start_date']:
+        if not off_label(d, hm):
+            return False
+        d += dt.timedelta(days=1)
+    return True
+
+
+def _groups(rows):
+    """பதிவுகளை வகை வாரியாகத் தொடர்ச்சியானவற்றுடன் குழுவாக்கும் -> [[பதிவு, …], …]"""
+    if not rows:
+        return []
+    hm = holiday_map(min(r['start_date'] for r in rows) - dt.timedelta(days=15), max(r['end_date'] for r in rows) + dt.timedelta(days=15))
+    out = []
+    for r in sorted(rows, key=lambda x: (x['leave_type'], x['start_date'], x['id'])):
+        if out and _mergeable(out[-1][-1], r, hm):
+            out[-1].append(r)
+        else:
+            out.append([r])
+    return out
+
+
+def _merged(g):
+    """குழுவை ஒரே பதிவாக: தொடக்கம் = முதல் பதிவின் தொடக்கம், முடிவு = கடைசி முடிவு, நாட்கள் = கூட்டுத்தொகை."""
+    m = dict(g[0])
+    m.update(end_date=max(x['end_date'] for x in g), days=sum(float(x['days']) for x in g), ids=[x['id'] for x in g])
+    return m
+
+
+def _chain(r):
+    """r உடன் தொடர்ச்சியான விடுப்புப் பதிவுகளை இணைத்த பதிவு (தனிப் பதிவெனில் அதுவே)."""
+    rows = db.fetch_all(
+        "SELECT * FROM staff_leave_records WHERE staff_id = %s AND leave_type = %s AND start_date BETWEEN %s AND %s ORDER BY start_date, id",
+        (r['staff_id'], r['leave_type'], r['start_date'] - dt.timedelta(days=120), r['end_date'] + dt.timedelta(days=120)))
+    for g in _groups(rows):
+        if any(x['id'] == r['id'] for x in g):
+            return _merged(g)
+    return _merged([r])
+
+
 def _record(rid):
     """பதிவு + பணியாளர் (நிரந்தரம் மட்டும், விண்ணப்ப வகை மட்டும்) — இல்லையெனில் ValueError."""
     try:
@@ -54,6 +104,7 @@ def _record(rid):
         raise ValueError('விடுப்பு விண்ணப்பம் நிரந்தரப் பணியாளர்களுக்கு (பணியாளர் எண் உள்ளவர்) மட்டுமே.')
     if r['leave_type'] not in APPLY_TYPES:
         raise ValueError('தற்செயல், வரையறுக்கப்பட்ட (மத), ஈட்டிய, மருத்துவ விடுப்புகளுக்கு மட்டுமே விண்ணப்பம் தயாராகும்.')
+    r = _chain(r)            # 01/10 – 02/10 போன்ற தொடர்ச்சியான நாட்கள் ஒரே விண்ணப்பமாக (தொடக்கத் தேதி – முடிவுத் தேதி)
     if _today() > _deadline(r):
         raise ValueError(DEADLINE_MSG)
     return r, staff
@@ -125,11 +176,11 @@ def _form(r, staff, f):
     if lt in ('casual', 'religious'):
         yr = r['start_date'].year
         if lt == 'casual':
-            used = casual_used(staff['id'], yr, r['id'])
+            used = casual_used(staff['id'], yr) - float(r['days'])
             tot, used_s, rem = str(CL_YEARLY), f'{used:g}', f'{CL_YEARLY - used:g}'
             tot = f'{CL_YEARLY} (தற்செயல் விடுப்பு — {yr})'
         else:
-            u = religious_used(staff['id'], yr, r['id'])
+            u = religious_used(staff['id'], yr) - float(r['days'])
             tot, used_s, rem = f'{RL_YEARLY} (மத விடுப்பு — {yr})', f'{u:g}', f'{RL_YEARLY - u:g}'
         att = attached_days(r['start_date'], r['end_date'], hmap)
         if lt == 'casual':          # விடுப்புக்கு இடையில் வரும் வார / அரசு விடுமுறையும் இணைப்பாகக் காட்டப்படும்
@@ -219,12 +270,15 @@ def apply_list():
     today = _today()
     rows = db.fetch_all(
         "SELECT * FROM staff_leave_records WHERE staff_id = %s AND leave_type IN ('casual', 'religious', 'earned', 'medical') "
-        "AND start_date >= %s ORDER BY start_date DESC, id DESC LIMIT 30", (sid, today - dt.timedelta(days=APPLY_LIST_WINDOW)))
+        "AND start_date >= %s ORDER BY start_date, id", (sid, today - dt.timedelta(days=APPLY_LIST_WINDOW + 60)))
+    merged = [_merged(g) for g in _groups(rows)]
+    merged = [m for m in merged if m['start_date'] >= today - dt.timedelta(days=APPLY_LIST_WINDOW)]
+    merged.sort(key=lambda m: (m['start_date'], m['id']), reverse=True)
     out = []
-    for r in rows:
-        dl = _deadline(r)
-        j = _record_json(r)
-        j.update(eligible=today <= dl, deadline=dl.isoformat(), limit=APPLY_DEADLINE_DAYS[r['leave_type']])
+    for m in merged[:30]:
+        dl = _deadline(m)
+        j = _record_json(m)
+        j.update(eligible=today <= dl, deadline=dl.isoformat(), limit=APPLY_DEADLINE_DAYS[m['leave_type']], ids=m['ids'])
         out.append(j)
     return jsonify(success=True, records=out, message=DEADLINE_MSG)
 

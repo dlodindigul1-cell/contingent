@@ -108,7 +108,7 @@ label{display:block;font-weight:600;margin:0 0 5px}
 .lvbox header h2{margin:0;font-size:1.1rem}.lvbox header p{margin:0;font-size:.82rem;color:#dbe7fa}
 .lvbtns{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:14px 16px 6px}
 .lvbtns a{display:block;text-align:center;text-decoration:none;color:#fff;font-weight:700;padding:11px 8px;border-radius:6px;font-size:.95rem;line-height:1.4}
-.lvbtns a.r{background:var(--blue)}.lvbtns a.h{background:var(--ok)}
+.lvbtns a.r{background:var(--blue)}.lvbtns a.h{background:var(--ok)}.lvbtns a.a{background:#7a2fc0;grid-column:1 / -1}
 .lvtoday{margin:8px 16px 16px;border:1px solid var(--line);border-radius:6px;overflow:hidden}
 .lvtoday h3{margin:0;padding:8px 12px;background:var(--sky);font-size:.95rem;color:var(--navy);display:flex;justify-content:space-between}
 .lvlist{max-height:220px;overflow-y:auto;font-size:.9rem}
@@ -242,7 +242,7 @@ details.panel[open]>summary{border-bottom:1px solid var(--line)}
   <div class="rcol">
   <section class="lvbox" aria-labelledby="h-leave">
     <header><h2 id="h-leave">பணியாளர் விடுப்பு பதிவு</h2></header>
-    <div class="lvbtns"><a class="r" href="/leave#register">📝 பணியாளர் விடுப்பு பதிவு</a><a class="h" href="/leave#history">📋 இதுவரை எடுத்த விடுப்பு விவரங்கள்</a></div>
+    <div class="lvbtns"><a class="r" href="/leave#register">📝 பணியாளர் விடுப்பு பதிவு</a><a class="h" href="/leave#history">📋 இதுவரை எடுத்த விடுப்பு விவரங்கள்</a><a class="a" href="/leave#apply">📄 விடுப்பு விண்ணப்பம்</a></div>
     <div class="lvtoday"><h3><span>📅 இன்று விடுப்பில் உள்ளவர்கள்</span><span id="lvCount"></span></h3>
       <div class="lvlist" id="lvList"><div>ஏற்றப்படுகிறது…</div></div></div>
   </section>

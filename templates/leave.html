@@ -358,7 +358,7 @@ aStaff.addEventListener('change', async () => {
   if (!j.success){ out.innerHTML = '<div class="msg bad">' + esc(j.message) + '</div>'; return; }
   if (!j.records.length){ out.innerHTML = '<div class="info">கடந்த 60 நாட்களில் தொடங்கிய (அல்லது வரவிருக்கும்) தற்செயல் / மத / ஈட்டிய / மருத்துவ விடுப்புப் பதிவுகள் இல்லை.</div>'; return; }
   out.innerHTML = j.records.map(r => {
-    const when = esc(fmt(r.start)) + (r.start === r.end ? '' : ' – ' + esc(fmt(r.end)));
+    const when = esc(fmt(r.start)) + (r.start === r.end ? '' : ' முதல் ' + esc(fmt(r.end)) + ' வரை');
     const left = r.eligible
       ? '<button class="mini" type="button" data-apply="' + r.id + '">📄 விண்ணப்பம் தயாரி</button>'
       : '<span style="font-size:.85rem">⛔ காலக்கெடு முடிவடைந்துவிட்டது</span>';
@@ -411,7 +411,7 @@ $('#apMail').addEventListener('click', async () => {
 
 loadLibs();
 const first = (location.hash || '').slice(1);
-go(['register', 'history'].includes(first) ? first : 'home');
+go(['register', 'history', 'apply'].includes(first) ? first : 'home');
 </script>
 </body>
 </html>
