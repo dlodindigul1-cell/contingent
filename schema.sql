@@ -514,3 +514,14 @@ CREATE TABLE IF NOT EXISTS expense_pdf_release (
   month_year  TEXT PRIMARY KEY,
   released_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+-- நூலகர் அனுப்பும் மின்னஞ்சல் மாற்றக் கோரிக்கைகள் (Admin ஏற்ற பின் மட்டுமே libraries.emails-ல் சேரும்)
+CREATE TABLE IF NOT EXISTS email_change_requests (
+  id           SERIAL PRIMARY KEY,
+  library_name TEXT NOT NULL,
+  new_email    TEXT NOT NULL,
+  status       TEXT NOT NULL DEFAULT 'pending',      -- pending / approved / rejected
+  requested_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  decided_at   TIMESTAMPTZ
+);
+CREATE INDEX IF NOT EXISTS email_change_requests_lib ON email_change_requests (library_name, status);

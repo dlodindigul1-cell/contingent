@@ -182,6 +182,13 @@
     margin-right: 15px;
   }
 
+  .email-req { margin: 14px 0 6px; padding: 12px 14px; background: #fff8e6; border: 1px dashed #e0a800; border-radius: 12px; font-size: 14px; }
+  .email-req .er-note { margin: 0 0 8px; line-height: 1.5; color: #5c4400; }
+  .email-req input[type=email] { width: 100%; box-sizing: border-box; padding: 10px; border: 1px solid #ccc; border-radius: 8px; font-size: 15px; }
+  .email-req button { margin-top: 8px; width: 100%; padding: 10px; border: 0; border-radius: 8px; background: #e0a800; color: #fff; font-weight: 700; font-size: 15px; }
+  .email-req .er-pend { margin-bottom: 8px; padding: 8px 10px; background: #e3edfb; border-left: 4px solid #1f5fae; border-radius: 6px; color: #144a94; font-weight: 600; word-break: break-all; }
+  .email-req .er-msg { margin-top: 8px; font-weight: 600; }
+
   /* --- SUB-PAGES INSIDE STAGE 4 --- */
   .sub-stage {
     padding: 15px;
@@ -704,6 +711,7 @@ table{max-width:100%}
     <p style="text-align:center;font-weight:bold;color:#007bff;" id="libNameDisplay"></p>
 
     <div id="emailBox"></div>
+    <div id="emailReqBox" class="email-req"></div>
     <div id="msg" class="error"></div>
 
    
@@ -2114,8 +2122,34 @@ function selectLibrary(){
 }
 
     document.getElementById('emailBox').innerHTML = emailHTML;
+    renderEmailReq(res.library, res.pendingEmail || '');
     show(1);
   }).getEmailsForLibrary(selectedLib);
+}
+
+function renderEmailReq(lib, pending){
+  const box = document.getElementById('emailReqBox');
+  box.innerHTML =
+    '<p class="er-note">✉️ மேலே காட்டப்படும் மின்னஞ்சலை மாற்ற விரும்பினால் இந்தக் கட்டத்தில் புதிய மின்னஞ்சலைப் பதிவிடுங்கள். அட்மின் அனுமதித்த பிறகு உங்கள் மின்னஞ்சலுக்கு அறிக்கைகள் பெறலாம்.</p>' +
+    (pending ? '<div class="er-pend">⏳ அனுமதிக்காகக் காத்திருக்கும் கோரிக்கை: ' + escHtml(pending) + '</div>' : '') +
+    '<input type="email" id="newEmailInp" placeholder="புதிய மின்னஞ்சல் முகவரி" autocomplete="off" aria-label="புதிய மின்னஞ்சல்">' +
+    '<button type="button" id="newEmailBtn">📨 மாற்றக் கோரிக்கை அனுப்பு</button>' +
+    '<div class="er-msg" id="newEmailMsg"></div>';
+  document.getElementById('newEmailBtn').onclick = function () {
+    const inp = document.getElementById('newEmailInp'), out = document.getElementById('newEmailMsg'), btn = this;
+    const v = inp.value.trim();
+    if (!v) { out.style.color = '#b42318'; out.textContent = 'புதிய மின்னஞ்சலை இடவும்.'; return; }
+    btn.disabled = true; out.style.color = '#555'; out.textContent = 'அனுப்பப்படுகிறது…';
+    google.script.run
+      .withSuccessHandler(r => {
+        btn.disabled = false;
+        if (!r || !r.success) { out.style.color = '#b42318'; out.textContent = (r && r.message) || 'அனுப்ப முடியவில்லை'; return; }
+        renderEmailReq(lib, r.pendingEmail);
+        const m = document.getElementById('newEmailMsg'); m.style.color = '#176237'; m.textContent = '✅ ' + r.message;
+      })
+      .withFailureHandler(err => { btn.disabled = false; out.style.color = '#b42318'; out.textContent = 'Server பிழை: ' + ((err && err.message) || ''); })
+      .requestEmailChange(lib, v);
+  };
 }
 
 function confirmEmail(){

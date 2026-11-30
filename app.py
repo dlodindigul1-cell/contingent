@@ -103,7 +103,7 @@ def _ensure_schema():
 ADMIN_ONLY = {"getHomeHighlights", "getApprovedExpenseStatement", "getInactiveLibraries", "setLibrariesInactive", "saveNewspaperMasterList", "saveLibraryNewspaperMap", "assignNewspapersToLibraries",
               "saveWageRates", "saveHoliday", "deleteHoliday", "saveDailyWagePermissions",
               "getRegistrationStatus", "getClaimsForApproval", "getClaimForEdit", "adminSaveClaim",
-              "approveClaims", "revokeClaimApproval", "deleteClaim", "getExpensePdfRelease", "setExpensePdfRelease",
+              "approveClaims", "revokeClaimApproval", "deleteClaim", "getExpensePdfRelease", "setExpensePdfRelease", "getEmailChangeRequests", "decideEmailChange",
               "getLateRegistrationPermissions", "grantLateRegistrationPermission", "revokeLateRegistrationPermission",
               "getLateRegistrationLog", "grantVoucherPermission", "revokeVoucherPermission",
               "getLibrarianReport", "getPayCenterExpenseReport", "getYearlySummaryReport",
@@ -181,7 +181,74 @@ def getEmailsForLibrary(libraryName):
         return {"success": False, "message": "நூலகம் பட்டியலில் கிடைக்கவில்லை"}
     emails = [e.strip() for e in row["emails"].lower().replace(";", ",").split(",") if "@" in e]
     # மின்னஞ்சல் இல்லாவிட்டாலும் நூலகர் உள்நுழையலாம் (பெயர் காட்டப்படும்)
-    return {"success": True, "library": row["name"], "emails": emails}
+    pend = None
+    try:
+        pend = db.fetch_one("SELECT new_email FROM email_change_requests WHERE library_name = %s AND status = 'pending' "
+                            "ORDER BY id DESC LIMIT 1", (row["name"],))
+    except Exception:
+        app.logger.exception("email_change_requests படிக்க முடியவில்லை")
+    return {"success": True, "library": row["name"], "emails": emails,
+            "pendingEmail": pend["new_email"] if pend else ""}
+
+
+_EMAIL_RE = re.compile(r"^[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}$")
+
+
+def _split_emails(text):
+    return [e.strip() for e in str(text or "").replace(";", ",").split(",") if "@" in e]
+
+
+@rpc
+def requestEmailChange(libraryName, newEmail):
+    """நூலகர் புதிய மின்னஞ்சலைக் கோருதல் — Admin ஏற்கும் வரை எதுவும் மாறாது."""
+    name = str(libraryName or "").strip()
+    new = str(newEmail or "").strip().lower()
+    row = db.fetch_one("SELECT name, emails FROM libraries WHERE name = %s", (name,))
+    if not row:
+        return {"success": False, "message": "நூலகம் பட்டியலில் கிடைக்கவில்லை."}
+    if not _EMAIL_RE.match(new) or len(new) > 120:
+        return {"success": False, "message": "சரியான மின்னஞ்சல் முகவரியை இடவும்."}
+    if new in [e.lower() for e in _split_emails(row["emails"])]:
+        return {"success": False, "message": "இந்த முகவரி ஏற்கனவே பதிவில் உள்ளது."}
+    n = db.fetch_one("SELECT COUNT(*) AS n FROM email_change_requests WHERE library_name = %s "
+                     "AND requested_at > now() - interval '1 day'", (name,))["n"]
+    if n >= 5:
+        return {"success": False, "message": "இன்று அனுப்பக்கூடிய கோரிக்கைகளின் எண்ணிக்கை முடிந்தது. நாளை முயலவும்."}
+    # ஒரு நூலகத்துக்கு ஒரு நிலுவைக் கோரிக்கை மட்டும் — புதியது பழையதை மாற்றும்
+    db.execute("DELETE FROM email_change_requests WHERE library_name = %s AND status = 'pending'", (name,))
+    db.execute("INSERT INTO email_change_requests (library_name, new_email) VALUES (%s, %s)", (name, new))
+    return {"success": True, "pendingEmail": new,
+            "message": "கோரிக்கை அனுப்பப்பட்டது. மாவட்ட நூலக அலுவலகம் அனுமதித்த பிறகு புதிய முகவரிக்கும் அறிக்கைகள் வரும்."}
+
+
+@rpc
+def getEmailChangeRequests():
+    rows = db.fetch_all("SELECT r.id, r.library_name, r.new_email, r.status, r.requested_at, r.decided_at, l.emails "
+                        "FROM email_change_requests r LEFT JOIN libraries l ON l.name = r.library_name "
+                        "WHERE r.status = 'pending' OR r.decided_at > now() - interval '30 days' "
+                        "ORDER BY (r.status = 'pending') DESC, COALESCE(r.decided_at, r.requested_at) DESC LIMIT 100")
+    fmt = lambda d: d.astimezone(IST).strftime("%d/%m/%Y %H:%M") if d else ""
+    return {"success": True, "pending": sum(1 for r in rows if r["status"] == "pending"),
+            "rows": [{"id": r["id"], "library": r["library_name"], "newEmail": r["new_email"], "status": r["status"],
+                      "requestedAt": fmt(r["requested_at"]), "decidedAt": fmt(r["decided_at"]),
+                      "current": r["emails"] or ""} for r in rows]}
+
+
+@rpc
+def decideEmailChange(requestId, approve):
+    r = db.fetch_one("SELECT * FROM email_change_requests WHERE id = %s", (int(requestId),))
+    if not r or r["status"] != "pending":
+        return {"success": False, "message": "இந்தக் கோரிக்கை இப்போது நிலுவையில் இல்லை."}
+    if approve:
+        lib = db.fetch_one("SELECT emails FROM libraries WHERE name = %s", (r["library_name"],))
+        if not lib:
+            return {"success": False, "message": "நூலகம் கிடைக்கவில்லை."}
+        old = _split_emails(lib["emails"])
+        merged = [r["new_email"]] + [e for e in old if e.lower() != r["new_email"].lower()]   # புதியது மேலே; பழையவை அழியாது
+        db.execute("UPDATE libraries SET emails = %s WHERE name = %s", (",".join(merged), r["library_name"]))
+    db.execute("UPDATE email_change_requests SET status = %s, decided_at = now() WHERE id = %s",
+               ("approved" if approve else "rejected", r["id"]))
+    return {"success": True, "message": "மின்னஞ்சல் சேர்க்கப்பட்டது." if approve else "கோரிக்கை மறுக்கப்பட்டது."}
 
 
 @rpc

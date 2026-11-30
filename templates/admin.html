@@ -647,6 +647,13 @@ img{max-width:100%}
   <p class="lead">Excel இல்லாமலேயே நூலகங்களைச் சேர்க்கலாம், திருத்தலாம், நீக்கலாம். நூலக வகைகளையும் ஊதிய மையங்களையும் இங்கே பட்டியலாக நிர்வகிக்கலாம். பெயர் மாற்றினால் அந்த வகை / ஊதிய மையம் உள்ள எல்லா நூலகங்களிலும் தானாக மாறும்.</p>
   <div id="m_manage"></div>
 
+  <div class="panel" id="emReqPanel"><h3>✉️ மின்னஞ்சல் மாற்றக் கோரிக்கைகள் <span id="emReqCount" style="font-weight:400;color:var(--muted)"></span></h3><div class="bd">
+    <p class="small" style="margin-top:0">நூலகர் அனுப்பிய புதிய மின்னஞ்சல்கள். ✅ ஏற்றால் புதிய முகவரி <b>மேலே</b> சேரும்; ஏற்கனவே உள்ள முகவரிகள் அழியாது.</p>
+    <div id="m_emReq"></div>
+    <div class="tw" style="max-height:300px"><table><thead><tr><th style="width:44px">#</th><th>நூலகம்</th><th>புதிய மின்னஞ்சல்</th><th>தற்போதைய பதிவு</th><th style="width:120px">நிலை</th><th style="width:190px">செயல்</th></tr></thead>
+    <tbody id="emReqBody"><tr><td colspan="6">ஏற்றப்படுகிறது…</td></tr></tbody></table></div>
+  </div></div>
+
   <div class="panel"><h3>நூலகங்கள் <span id="mgCount" style="font-weight:400;color:var(--muted)"></span></h3><div class="bd">
     <div class="toolbar">
       <input type="search" id="mgSearch" placeholder="பெயர் / குறியீடு தேடு…" style="max-width:260px" aria-label="நூலகம் தேடுக">
@@ -2714,7 +2721,36 @@ async function postJSON(url, body){
   try { return await r.json(); } catch(e){ throw new Error('Server பதில் புரியவில்லை (HTTP ' + r.status + ')'); }
 }
 let mgLibs = [], mgLists = {types: [], paycenters: []}, mgEditId = null;
+async function loadEmReq(){
+  try{
+    const j = await rpc('getEmailChangeRequests', []);
+    if (!j.success) throw new Error(j.message || 'பிழை');
+    $('#emReqCount').textContent = j.pending ? '(' + j.pending + ' நிலுவை)' : '';
+    emReqBadge(j.pending);
+    const st = {pending: '<span class="tag ap-pend">⏳ நிலுவை</span>', approved: '<span class="tag ap-ok">✅ ஏற்கப்பட்டது</span>', rejected: '<span class="tag">❌ மறுக்கப்பட்டது</span>'};
+    $('#emReqBody').innerHTML = j.rows.map((r, i) =>
+      '<tr><td>' + (i + 1) + '</td><td>' + esc(r.library) + '</td><td><b>' + esc(r.newEmail) + '</b><br><small>' + esc(r.requestedAt) + '</small></td>' +
+      '<td style="word-break:break-all">' + (esc(r.current) || '<small>பதிவில் இல்லை</small>') + '</td><td>' + (st[r.status] || '') + (r.decidedAt ? '<br><small>' + esc(r.decidedAt) + '</small>' : '') + '</td>' +
+      '<td>' + (r.status === 'pending'
+        ? '<button class="btn go ap-btn" onclick="emReqDecide(' + r.id + ',true)">✅ ஏற்க</button><button class="btn ap-btn" style="background:#b42318;color:#fff" onclick="emReqDecide(' + r.id + ',false)">❌ மறுக்க</button>' : '') + '</td></tr>'
+    ).join('') || '<tr><td colspan="6">கோரிக்கைகள் இல்லை</td></tr>';
+  }catch(e){ $('#emReqBody').innerHTML = '<tr><td colspan="6">' + esc(e.message) + '</td></tr>'; }
+}
+function emReqBadge(n){
+  const a = document.querySelector('a[data-v="manage"] small');
+  if (a) a.textContent = n ? ('✉️ ' + n + ' மின்னஞ்சல் கோரிக்கை நிலுவை') : 'சேர்க்க / திருத்த / நீக்க';
+}
+async function emReqDecide(id, ok){
+  if (!confirm(ok ? 'இந்தப் புதிய மின்னஞ்சலை ஏற்கவா? (ஏற்கனவே உள்ளவை அழியாது)' : 'இந்தக் கோரிக்கையை மறுக்கவா?')) return;
+  try{
+    const j = await rpc('decideEmailChange', [id, !!ok]);
+    note($('#m_emReq'), j.success ? 'ok' : 'bad', j.message || (j.success ? 'முடிந்தது' : 'பிழை'));
+    loadEmReq();
+    if (ok && j.success){ asLibs = []; loadManage(); }
+  }catch(e){ note($('#m_emReq'), 'bad', e.message); }
+}
 async function loadManage(){
+  loadEmReq();
   try{
     const [a, b] = await Promise.all([getJSON('/admin/api/libraries'), getJSON('/admin/api/lists')]);
     if (!a.success) throw new Error(a.message);
@@ -3125,6 +3161,8 @@ $('#holBody').addEventListener('click', async e => {
 });
 
 route();
+
+;(async function(){ try{ const j = await rpc('getEmailChangeRequests', []); if (j && j.success) emReqBadge(j.pending); }catch(e){} })();
 </script>
 </body>
 </html>
