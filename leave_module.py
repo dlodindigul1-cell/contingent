@@ -620,6 +620,16 @@ def leave_history():
                         "ORDER BY start_date DESC, id DESC", (sid, year))
     summary = {k: 0.0 for k in LEAVE_TYPES}
     perm_by_month = {}
+    # ஈட்டிய / மருத்துவ விடுப்பு — ஆண்டு வரம்பு இல்லை; எல்லா ஆண்டுகளையும் ஆண்டுவாரியாகத் தொகுத்துத் தரும் (ஆண்டு மாறினாலும் மறையாது)
+    long_by_year = {}
+    for r in db.fetch_all("SELECT * FROM staff_leave_records WHERE staff_id = %s AND leave_type IN ('earned', 'medical') "
+                          "ORDER BY start_date DESC, id DESC", (sid,)):
+        y = r['start_date'].year
+        g = long_by_year.setdefault(y, {'earned': {'days': 0.0, 'records': []}, 'medical': {'days': 0.0, 'records': []}})
+        g[r['leave_type']]['days'] += float(r['days'])
+        g[r['leave_type']]['records'].append(_record_json(r))
+    long_term = [{'year': y, 'earned': long_by_year[y]['earned'], 'medical': long_by_year[y]['medical']}
+                 for y in sorted(long_by_year, reverse=True)]
     for r in rows:
         if r['leave_type'] == 'permission':
             summary['permission'] += 1
@@ -627,7 +637,8 @@ def leave_history():
         else:
             summary[r['leave_type']] += float(r['days'])
     return jsonify(success=True, year=year, library=staff['lib'], label=staff_label(staff['staff_name'], staff['staff_no'], staff['is_daily_wage'], staff['lib']),
-                   summary=summary, casualTotal=CL_YEARLY, religiousTotal=RL_YEARLY, permByMonth=perm_by_month, records=[_record_json(r) for r in rows])
+                   summary=summary, casualTotal=CL_YEARLY, religiousTotal=RL_YEARLY, permByMonth=perm_by_month,
+                   records=[_record_json(r) for r in rows if r['leave_type'] not in ('earned', 'medical')], longTerm=long_term)
 
 
 @leave.get('/leave/api/today')

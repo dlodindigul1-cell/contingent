@@ -9,7 +9,7 @@ from flask import Blueprint, jsonify, request, Response
 
 import db
 import mailer
-from leave_module import (_staff_row, casual_used, _fmt, _today, CL_YEARLY, RL_YEARLY, religious_used, DAY_PARTS,
+from leave_module import (_record_json, _staff_row, casual_used, _fmt, _today, CL_YEARLY, RL_YEARLY, religious_used, DAY_PARTS,
                           holiday_map, trim_trailing, attached_days, counted_days, off_label, religious_name)
 from pdfs import _new_pdf
 
@@ -20,6 +20,17 @@ DESIGNATIONS = ['நூலக ஆய்வாளர்', 'முதல் நி
                 'இரண்டாம் நிலை நூலகர்', 'இளநிலை உதவியாளர்', 'மூன்றாம் நிலை நூலகர்', 'பதிவறை எழுத்தர்', 'ஊர்ப்புற நூலகர்']
 TITLES = {'casual': 'தற்செயல் விடுப்பு விண்ணப்பம்', 'religious': 'வரையறுக்கப்பட்ட விடுப்பு விண்ணப்பம்', 'earned': 'ஈட்டிய விடுப்பு விண்ணப்பம்',
           'medical': 'மருத்துவ விடுப்பு விண்ணப்பம்'}
+
+# விண்ணப்பம் தயாரிக்கக் காலக்கெடு — விடுப்பு தொடங்கும் நாளிலிருந்து இத்தனை நாட்கள் வரை மட்டும்
+APPLY_DEADLINE_DAYS = {'casual': 3, 'religious': 3, 'earned': 5, 'medical': 5}
+APPLY_LIST_WINDOW = 60          # "விடுப்பு விண்ணப்பம்" பக்கத்தில் கடந்த இத்தனை நாட்களில் தொடங்கிய விடுப்புகள் மட்டும் காட்டப்படும்
+DEADLINE_MSG = ('விண்ணப்பம் தயாரிக்கும் காலக்கெடு முடிவடைந்துவிட்டது. தற்செயல் / மத விடுப்புக்கு 3 நாட்கள், '
+                'ஈட்டிய / மருத்துவ விடுப்புக்கு 5 நாட்கள் வரை மட்டுமே (விடுப்பு தொடங்கும் நாளிலிருந்து) தயாரிக்கலாம்.')
+
+
+def _deadline(r):
+    return r['start_date'] + dt.timedelta(days=APPLY_DEADLINE_DAYS[r['leave_type']])
+
 
 _MAIL_LOG = {}            # staff_id -> [நேரங்கள்] — பொதுப் பக்கம் என்பதால் மின்னஞ்சல் தவறாகப் பயன்படுவதைத் தடுக்க
 _MAIL_MAX_PER_HOUR = 5
@@ -43,6 +54,8 @@ def _record(rid):
         raise ValueError('விடுப்பு விண்ணப்பம் நிரந்தரப் பணியாளர்களுக்கு (பணியாளர் எண் உள்ளவர்) மட்டுமே.')
     if r['leave_type'] not in APPLY_TYPES:
         raise ValueError('தற்செயல், வரையறுக்கப்பட்ட (மத), ஈட்டிய, மருத்துவ விடுப்புகளுக்கு மட்டுமே விண்ணப்பம் தயாராகும்.')
+    if _today() > _deadline(r):
+        raise ValueError(DEADLINE_MSG)
     return r, staff
 
 
@@ -191,6 +204,29 @@ def _prepare(p):
 
 def _filename(r, staff):
     return f"{staff['staff_no']}_{r['leave_type']}_{r['start_date'].isoformat()}.pdf"
+
+
+@leave_apply.get('/leave/api/apply-list')
+def apply_list():
+    """"விடுப்பு விண்ணப்பம்" பக்கம் — பணியாளரின் சமீபத்திய (கடந்த 60 நாளில் தொடங்கிய / வரவிருக்கும்) விடுப்புகள்; காலக்கெடுக்குள் உள்ளவற்றுக்கு மட்டும் விண்ணப்பம்."""
+    try:
+        sid = int(request.args.get('staff_id'))
+        staff = _staff_row(sid)
+    except (TypeError, ValueError):
+        return jsonify(success=False, message='பணியாளரைத் தேர்ந்தெடுக்கவும்.')
+    if staff['is_daily_wage'] or not str(staff['staff_no'] or '').strip():
+        return jsonify(success=False, message='விடுப்பு விண்ணப்பம் நிரந்தரப் பணியாளர்களுக்கு (பணியாளர் எண் உள்ளவர்) மட்டுமே.')
+    today = _today()
+    rows = db.fetch_all(
+        "SELECT * FROM staff_leave_records WHERE staff_id = %s AND leave_type IN ('casual', 'religious', 'earned', 'medical') "
+        "AND start_date >= %s ORDER BY start_date DESC, id DESC LIMIT 30", (sid, today - dt.timedelta(days=APPLY_LIST_WINDOW)))
+    out = []
+    for r in rows:
+        dl = _deadline(r)
+        j = _record_json(r)
+        j.update(eligible=today <= dl, deadline=dl.isoformat(), limit=APPLY_DEADLINE_DAYS[r['leave_type']])
+        out.append(j)
+    return jsonify(success=True, records=out, message=DEADLINE_MSG)
 
 
 @leave_apply.get('/leave/api/apply-info')

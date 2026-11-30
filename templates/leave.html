@@ -15,7 +15,7 @@ header p{margin:0;font-size:.9rem;opacity:.85}
 main{max-width:520px;margin:16px auto;padding:0 12px 40px}
 .card{display:flex;align-items:center;gap:12px;width:100%;border:0;border-radius:12px;padding:14px 16px;margin-bottom:12px;color:#fff;font:inherit;text-align:left;cursor:pointer;box-shadow:0 2px 8px rgba(15,42,92,.15)}
 .card b{display:block;font-size:1.1rem}.card span{font-size:.88rem;opacity:.9}
-.card.reg{background:#1f5fae}.card.his{background:#1e8a4c}
+.card.reg{background:#1f5fae}.card.his{background:#1e8a4c}.card.app{background:#7a2fc0}
 .card i{font-style:normal;font-size:1.6rem;background:rgba(255,255,255,.2);border-radius:10px;padding:6px 10px}
 .today{background:#fff;border-radius:12px;box-shadow:0 2px 8px rgba(15,42,92,.12);overflow:hidden}
 .today h2{margin:0;padding:12px 14px;background:#1f5fae;color:#fff;font-size:1.05rem;display:flex;gap:8px;align-items:center}
@@ -60,6 +60,8 @@ th{background:var(--sky);color:var(--navy)}
 .ovl.on{display:flex}.ovl .box{width:100%;max-width:520px;margin:auto}
 textarea,input[type=text],input[type=email]{width:100%;font:inherit;font-size:1rem;padding:10px;border:1px solid var(--line);border-radius:8px;background:#fff}
 .btn.alt{background:var(--blue)}.btn.gray{background:#6b7280}
+.lt details{background:#f2f7ff;border-radius:10px;margin:6px 0;padding:0}.lt summary{cursor:pointer;padding:10px 12px;display:flex;justify-content:space-between;gap:10px;font-weight:600;color:var(--navy);list-style:none}.lt summary::-webkit-details-marker{display:none}.lt summary b{font-size:1.15rem}.lt .in2{padding:0 12px 10px;overflow-x:auto}
+.ap-it{display:flex;justify-content:space-between;align-items:center;gap:10px;border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:8px 0;background:#fff}.ap-it small{display:block;color:#64748b}.ap-it.off{background:#f6f6f6;color:#6b7280}
 .mini{margin-left:6px;background:#1f5fae;color:#fff;border:0;border-radius:6px;padding:2px 8px;font:inherit;font-size:.85rem;cursor:pointer}
 .stats div{background:#f2f7ff;border-radius:10px;padding:8px 10px}.stats b{display:block;font-size:1.2rem;color:var(--navy)}
 </style>
@@ -72,6 +74,7 @@ textarea,input[type=text],input[type=email]{width:100%;font:inherit;font-size:1r
 <section class="page on" id="p-home">
   <button class="card reg" data-go="register"><i>📝</i><div><b>பணியாளர் விடுப்பு பதிவு</b><span>விடுப்பு விண்ணப்பத்தை பதிவு செய்யவும்</span></div></button>
   <button class="card his" data-go="history"><i>📋</i><div><b>இதுவரை எடுத்த விடுப்பு விவரங்கள்</b><span>பணியாளர் விடுப்பு சுருக்கம் காண்க</span></div></button>
+  <button class="card app" data-go="apply"><i>📄</i><div><b>விடுப்பு விண்ணப்பம்</b><span>எடுத்த விடுப்புக்கு விண்ணப்பம் தயாரிக்க</span></div></button>
   <div class="today"><h2>📅 இன்று விடுப்பில் உள்ளவர்கள் <span class="pill" id="todayCount">–</span><button id="todayRefresh" type="button" title="புதுப்பி">⟳</button></h2>
     <div class="list" id="todayList"><div class="it">ஏற்றப்படுகிறது…</div></div></div>
   <a class="exit" href="/">🚪 வெளியேறு</a>
@@ -151,6 +154,18 @@ textarea,input[type=text],input[type=email]{width:100%;font:inherit;font-size:1r
     <div id="hOut"></div>
   </div>
 </section>
+
+<!-- விடுப்பு விண்ணப்பம் தயாரிக்க -->
+<section class="page" id="p-apply">
+  <button class="back" data-go="home">🏠 முகப்புக்கு திரும்புக</button>
+  <div class="box">
+    <h2 style="margin:0 0 4px">📄 விடுப்பு விண்ணப்பம்</h2>
+    <div class="info" style="margin:6px 0">விடுப்பு தொடங்கும் நாளிலிருந்து தற்செயல் / மத விடுப்புக்கு 3 நாட்களுக்குள்ளும், ஈட்டிய / மருத்துவ விடுப்புக்கு 5 நாட்களுக்குள்ளும் மட்டுமே விண்ணப்பம் தயாரிக்கலாம். நிரந்தரப் பணியாளர்களுக்கு மட்டும்.</div>
+    <label for="aLib">நூலகம் / அலுவலகம்</label><select id="aLib"><option value="">-- நூலகத்தைத் தேர்வு செய்யவும் --</option></select>
+    <label for="aStaff">பணியாளர்</label><select id="aStaff" disabled><option value="">-- பணியாளரைத் தேர்வு செய்யவும் --</option></select>
+    <div id="aOut"></div>
+  </div>
+</section>
 </main>
 
 <script>
@@ -190,7 +205,7 @@ async function loadLibs(){
   const j = await api('/leave/api/libraries');
   if (!j.success) return;
   const html = j.groups.map(g => '<optgroup label="' + esc(g.title) + '">' + g.libraries.map(l => '<option value="' + l.id + '">' + esc(l.name) + '</option>').join('') + '</optgroup>').join('');
-  $('#rLib').insertAdjacentHTML('beforeend', html); $('#hLib').insertAdjacentHTML('beforeend', html);
+  $('#rLib').insertAdjacentHTML('beforeend', html); $('#hLib').insertAdjacentHTML('beforeend', html); $('#aLib').insertAdjacentHTML('beforeend', html);
   libsLoaded = true;
 }
 let libInfo = null, curStaff = null, hInfo = null;
@@ -315,12 +330,39 @@ async function loadHistory(){
   $('#hOut').innerHTML =
     '<div class="stats"><div>தற்செயல் (எடுத்தது)<b>' + s.casual + '</b></div><div>தற்செயல் (மீதம்)<b>' + left + '</b></div>' +
     '<div>அனுமதி விடுப்பு<b>' + s.permission + '</b></div><div>மத விடுப்பு (எடுத்தது / ' + j.religiousTotal + ')<b>' + s.religious + '</b></div>' +
-    '<div>ஈட்டிய (நாட்கள்)<b>' + s.earned + '</b></div><div>மருத்துவ (நாட்கள்)<b>' + s.medical + '</b></div></div>' +
+    '</div>' +
     (perm ? '<div class="info">அனுமதி விடுப்பு மாதவாரி: ' + esc(perm) + '</div>' : '') +
     '<div style="overflow-x:auto;margin-top:10px"><table><thead><tr><th>தேதி</th><th>வகை</th><th>விவரம்</th><th>நாட்கள்</th></tr></thead><tbody>' +
-    (j.records.length ? j.records.map(r => '<tr><td>' + esc(fmt(r.start)) + (r.start === r.end ? '' : '<br>– ' + esc(fmt(r.end))) + '</td><td>' + esc(r.typeLabel) + (canApply(r) ? '<br><button class="mini" type="button" data-apply="' + r.id + '">📄 விண்ணப்பம்</button>' : '') + '</td><td>' + esc(r.detail) + '</td><td>' + (r.type === 'permission' ? '–' : r.days) + '</td></tr>').join('')
-      : '<tr><td colspan="4">இந்த ஆண்டில் விடுப்புப் பதிவுகள் இல்லை.</td></tr>') + '</tbody></table></div>';
+    (j.records.length ? j.records.map(r => '<tr><td>' + esc(fmt(r.start)) + (r.start === r.end ? '' : '<br>– ' + esc(fmt(r.end))) + '</td><td>' + esc(r.typeLabel) + '</td><td>' + esc(r.detail) + '</td><td>' + (r.type === 'permission' ? '–' : r.days) + '</td></tr>').join('')
+      : '<tr><td colspan="4">இந்த ஆண்டில் தற்செயல் / அனுமதி / மத விடுப்புப் பதிவுகள் இல்லை.</td></tr>') + '</tbody></table></div>' + longTermHtml(j.longTerm || []);
 }
+function longTermHtml(lt){
+  if (!lt.length) return '<h3 style="margin:16px 0 4px">ஈட்டிய / மருத்துவ விடுப்பு</h3><div class="info">ஈட்டிய, மருத்துவ விடுப்புப் பதிவுகள் இல்லை.</div>';
+  const grp = (y, key, title, g) => g.records.length
+    ? '<details><summary><span>' + y + ' ' + title + ' நாட்கள்</span><b>' + g.days + '</b></summary><div class="in2"><table><thead><tr><th>தேதி</th><th>விவரம்</th><th>நாட்கள்</th></tr></thead><tbody>' +
+      g.records.map(r => '<tr><td>' + esc(fmt(r.start)) + (r.start === r.end ? '' : '<br>– ' + esc(fmt(r.end))) + '</td><td>' + esc(r.detail) + '</td><td>' + r.days + '</td></tr>').join('') + '</tbody></table></div></details>' : '';
+  return '<h3 style="margin:16px 0 2px">ஈட்டிய / மருத்துவ விடுப்பு — ஆண்டுவாரி</h3><div class="lt">' +
+    lt.map(o => grp(o.year, 'earned', 'ஈட்டிய விடுப்பு', o.earned) + grp(o.year, 'medical', 'மருத்துவ விடுப்பு', o.medical)).join('') + '</div>';
+}
+
+/* ---- விடுப்பு விண்ணப்பம் தயாரிக்கும் பக்கம் ---- */
+const aLib = $('#aLib'), aStaff = $('#aStaff');
+aLib.addEventListener('change', async () => { $('#aOut').innerHTML = ''; await loadStaff(aLib, aStaff); });
+aStaff.addEventListener('change', async () => {
+  const out = $('#aOut'); out.innerHTML = '';
+  if (!aStaff.value) return;
+  const j = await api('/leave/api/apply-list?staff_id=' + aStaff.value);
+  if (!j.success){ out.innerHTML = '<div class="msg bad">' + esc(j.message) + '</div>'; return; }
+  if (!j.records.length){ out.innerHTML = '<div class="info">கடந்த 60 நாட்களில் தொடங்கிய (அல்லது வரவிருக்கும்) தற்செயல் / மத / ஈட்டிய / மருத்துவ விடுப்புப் பதிவுகள் இல்லை.</div>'; return; }
+  out.innerHTML = j.records.map(r => {
+    const when = esc(fmt(r.start)) + (r.start === r.end ? '' : ' – ' + esc(fmt(r.end)));
+    const left = r.eligible
+      ? '<button class="mini" type="button" data-apply="' + r.id + '">📄 விண்ணப்பம் தயாரி</button>'
+      : '<span style="font-size:.85rem">⛔ காலக்கெடு முடிவடைந்துவிட்டது</span>';
+    return '<div class="ap-it' + (r.eligible ? '' : ' off') + '"><div><b>' + when + '</b><small>' + esc(r.typeLabel) + ' · ' + r.days + ' நாள்' +
+      (r.eligible ? ' · ' + fmt(r.deadline) + ' வரை' : '') + '</small></div><div>' + left + '</div></div>';
+  }).join('');
+});
 
 /* ---- விடுப்பு விண்ணப்பம் ---- */
 let apRec = null;
