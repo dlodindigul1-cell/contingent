@@ -26,15 +26,16 @@ def staff_list():
     if d: return d
     try:
         rows = db.fetch_all(
-            "SELECT s.id, s.staff_name, s.staff_no, s.is_daily_wage, s.seq, s.active, l.name AS lib, l.lib_type, l.is_test, l.is_office, "
+            "SELECT s.id, s.library_id, s.staff_name, s.staff_no, s.is_daily_wage, s.seq, s.active, l.name AS lib, l.lib_type, l.is_test, l.is_office, "
             "(SELECT COUNT(*) FROM staff_leave_records r WHERE r.staff_id = s.id) AS recs "
             "FROM library_staff s JOIN libraries l ON l.id = s.library_id "
             "ORDER BY l.is_test, l.id, s.is_daily_wage, s.id")
     except Exception as e:
         hint = 'Database அட்டவணைகள் இன்னும் உருவாக்கப்படவில்லை (Admin 1 → அட்டவணைகளை உருவாக்கு).' if 'does not exist' in str(e) else 'Database பிழை.'
         return jsonify(success=False, message=hint)
-    return jsonify(success=True, rows=[{
-        'id': r['id'], 'library': r['lib'], 'type': r['lib_type'], 'name': r['staff_name'], 'no': r['staff_no'],
+    libs = db.fetch_all('SELECT id, name FROM libraries ORDER BY is_test, id')
+    return jsonify(success=True, libs=[{'id': l['id'], 'name': l['name']} for l in libs], rows=[{
+        'id': r['id'], 'library_id': r['library_id'], 'library': r['lib'], 'type': r['lib_type'], 'name': r['staff_name'], 'no': r['staff_no'],
         'daily': r['is_daily_wage'], 'active': r['active'], 'records': r['recs'], 'test': bool(r['is_test']) and not r['is_office'], 'office': bool(r['is_office']),
         'label': staff_label(r['staff_name'], r['staff_no'], r['is_daily_wage'], r['lib'])} for r in rows])
 
@@ -55,6 +56,93 @@ def staff_delete():
         return jsonify(success=True, message=f'{n} விடுப்புப் பதிவுகள் இருப்பதால் செயலற்றதாக்கப்பட்டது (விடுப்பு வரலாறு காக்கப்படும்).')
     db.execute('DELETE FROM library_staff WHERE id = %s', (sid,))
     return jsonify(success=True, message='நீக்கப்பட்டது.')
+
+
+def _staff_input(b):
+    """படிவத் தரவைச் சரிபார்த்து (library_id, name, no, daily) அல்லது (None, பிழைச் செய்தி) தரும்."""
+    try:
+        lib_id = int(b.get('library_id'))
+    except (TypeError, ValueError):
+        return None, 'நூலகத்தைத் தேர்ந்தெடுக்கவும்'
+    if not db.fetch_one('SELECT 1 AS x FROM libraries WHERE id = %s', (lib_id,)):
+        return None, 'நூலகம் பட்டியலில் இல்லை'
+    daily = bool(b.get('daily'))
+    name = (b.get('name') or '').strip()
+    no = (b.get('no') or '').strip()
+    if not daily:
+        if not name:
+            return None, 'பணியாளர் பெயரை இடவும்'
+        if not no:
+            return None, 'பணியாளர் எண்ணை இடவும் (தினக்கூலி எனில் "தினக்கூலி" என்பதைத் தேர்ந்தெடுக்கவும்)'
+    else:
+        name, no = '', ''
+    return (lib_id, name, no, daily), None
+
+
+def _next_daily_seq(lib_id):
+    r = db.fetch_one('SELECT COALESCE(MAX(seq), 0) + 1 AS n FROM library_staff WHERE library_id = %s AND is_daily_wage', (lib_id,))
+    return r['n']
+
+
+@leave.post('/admin/api/staff/add')
+def staff_add():
+    """ஒரு பணியாளரைக் கைமுறையாகச் சேர்க்கும் (Excel இல்லாமல்)."""
+    d = _deny()
+    if d: return d
+    vals, err = _staff_input(request.get_json(silent=True) or {})
+    if err:
+        return jsonify(success=False, message=err)
+    lib_id, name, no, daily = vals
+    try:
+        if daily:
+            db.execute('INSERT INTO library_staff (library_id, staff_name, staff_no, is_daily_wage, seq) VALUES (%s, %s, %s, TRUE, %s)',
+                       (lib_id, '', '', _next_daily_seq(lib_id)))
+            return jsonify(success=True, message='தினக்கூலிப் பணியாளர் சேர்க்கப்பட்டார்.')
+        old = db.fetch_one('SELECT id, active FROM library_staff WHERE library_id = %s AND staff_no = %s AND NOT is_daily_wage', (lib_id, no))
+        if old and old['active']:
+            return jsonify(success=False, message=f'எண் {no} உள்ள பணியாளர் இந்த நூலகத்தில் ஏற்கனவே உள்ளார்.')
+        if old:   # செயலற்றவராக இருந்தவரை மீண்டும் செயல்படுத்தி, பெயரைப் புதுப்பிக்கும்
+            db.execute('UPDATE library_staff SET staff_name = %s, active = TRUE WHERE id = %s', (name, old['id']))
+            return jsonify(success=True, message='செயலற்றிருந்த அதே எண் பணியாளர் மீண்டும் செயல்படுத்தப்பட்டார்.')
+        db.execute('INSERT INTO library_staff (library_id, staff_name, staff_no, is_daily_wage, seq) VALUES (%s, %s, %s, FALSE, 1)',
+                   (lib_id, name, no))
+    except Exception as e:
+        return jsonify(success=False, message='சேர்க்க முடியவில்லை: ' + str(e)[:150])
+    return jsonify(success=True, message='பணியாளர் சேர்க்கப்பட்டார்.')
+
+
+@leave.post('/admin/api/staff/update')
+def staff_update():
+    """பணியாளர் பெயர் / எண் / நூலகம் / தினக்கூலி நிலையைத் திருத்தும். விடுப்புப் பதிவுகள் அதே பணியாளருடன் தொடரும்."""
+    d = _deny()
+    if d: return d
+    b = request.get_json(silent=True) or {}
+    try:
+        sid = int(b.get('id'))
+    except (TypeError, ValueError):
+        return jsonify(success=False, message='பணியாளர் தெரியவில்லை')
+    cur = db.fetch_one('SELECT id, library_id, is_daily_wage, seq FROM library_staff WHERE id = %s', (sid,))
+    if not cur:
+        return jsonify(success=False, message='பணியாளர் இல்லை')
+    vals, err = _staff_input(b)
+    if err:
+        return jsonify(success=False, message=err)
+    lib_id, name, no, daily = vals
+    try:
+        if daily:
+            seq = cur['seq'] if (cur['is_daily_wage'] and cur['library_id'] == lib_id) else _next_daily_seq(lib_id)
+            db.execute('UPDATE library_staff SET library_id = %s, staff_name = %s, staff_no = %s, is_daily_wage = TRUE, seq = %s WHERE id = %s',
+                       (lib_id, '', '', seq, sid))
+        else:
+            dup = db.fetch_one('SELECT 1 AS x FROM library_staff WHERE library_id = %s AND staff_no = %s AND NOT is_daily_wage AND id <> %s',
+                               (lib_id, no, sid))
+            if dup:
+                return jsonify(success=False, message=f'எண் {no} உள்ள மற்றொரு பணியாளர் இந்த நூலகத்தில் ஏற்கனவே உள்ளார்.')
+            db.execute('UPDATE library_staff SET library_id = %s, staff_name = %s, staff_no = %s, is_daily_wage = FALSE, seq = 1 WHERE id = %s',
+                       (lib_id, name, no, sid))
+    except Exception as e:
+        return jsonify(success=False, message='திருத்த முடியவில்லை: ' + str(e)[:150])
+    return jsonify(success=True, message='பணியாளர் விவரம் திருத்தப்பட்டது.')
 
 
 @leave.post('/admin/api/staff/activate')

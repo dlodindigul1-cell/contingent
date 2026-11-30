@@ -1113,9 +1113,21 @@ a.vd-lib{cursor:pointer;font-weight:600}
     <div id="m_staff"></div>
   </div></div>
   <div class="panel"><h3>ஏற்றப்பட்ட பணியாளர்கள் <span id="staffCount" style="font-weight:400;color:var(--muted)"></span></h3><div class="bd">
-    <div class="row" style="margin-bottom:10px"><div style="flex:1 1 260px"><input type="search" id="staffSearch" placeholder="நூலகம் / பெயர் / எண் மூலம் தேடுக" aria-label="பணியாளர் தேடுக"></div></div>
+    <div class="row" style="margin-bottom:10px"><div style="flex:1 1 260px"><input type="search" id="staffSearch" placeholder="நூலகம் / பெயர் / எண் மூலம் தேடுக" aria-label="பணியாளர் தேடுக"></div>
+      <button type="button" class="btn go" id="staffAddBtn">＋ பணியாளர் சேர்</button></div>
+    <div id="staffForm" style="display:none;border:1px solid #9aa7bd;border-radius:var(--r);background:var(--paper);padding:14px;margin-bottom:12px">
+      <h4 id="sf_title" style="margin:0 0 10px;color:var(--navy)">புதிய பணியாளர் சேர்</h4>
+      <div class="row" style="align-items:flex-end">
+        <div style="flex:1 1 260px"><label for="sf_lib">நூலகம்</label><select id="sf_lib"></select></div>
+        <div style="flex:1 1 200px"><label for="sf_name">பணியாளர் பெயர்</label><input type="text" id="sf_name" autocomplete="off"></div>
+        <div style="flex:1 1 180px"><label for="sf_no">பணியாளர் எண்</label><input type="text" id="sf_no" autocomplete="off"></div>
+      </div>
+      <label style="display:block;margin:10px 0"><input type="checkbox" id="sf_daily"> தினக்கூலிப் பணியாளர் (பெயர், எண் தேவையில்லை — "தினக்கூலி-நூலகப் பெயர்" என்று காட்டப்படும்)</label>
+      <div class="row"><button type="button" class="btn go" id="sf_save">சேமி</button><button type="button" class="btn alt" id="sf_cancel">ரத்து</button></div>
+      <div id="m_staffForm" style="margin-top:8px"></div>
+    </div>
     <div id="m_staffList"></div>
-    <div class="tw"><table><thead><tr><th style="width:56px">வ.எ.</th><th>நூலகம்</th><th>விடுப்புப் பதிவில் காட்டும் பெயர்</th><th>பதிவுகள்</th><th style="width:150px">செயல்</th></tr></thead>
+    <div class="tw"><table><thead><tr><th style="width:56px">வ.எ.</th><th>நூலகம்</th><th>விடுப்புப் பதிவில் காட்டும் பெயர்</th><th>பதிவுகள்</th><th style="width:230px">செயல்</th></tr></thead>
     <tbody id="staffBody"><tr><td colspan="5">ஏற்றப்படுகிறது…</td></tr></tbody></table></div>
   </div></div>
 </section>
@@ -2301,12 +2313,12 @@ function bindUpload(kind){
 
 
 /* ---------- 2F பணியாளர் விவரம் · 2G மத விடுப்புப் பட்டியல் ---------- */
-let staffRows = [];
+let staffRows = [], staffLibs = [], staffEditId = null;
 async function loadStaff(){
   try{
     const j = await getJSON('/admin/api/staff');
     if (!j.success) throw new Error(j.message);
-    staffRows = j.rows; staffRender();
+    staffRows = j.rows; staffLibs = j.libs || []; staffRender();
   }catch(e){ $('#staffBody').innerHTML = '<tr><td colspan="5"><div class="msg bad">' + esc(e.message) + '</div></td></tr>'; }
 }
 function staffRender(){
@@ -2316,13 +2328,51 @@ function staffRender(){
   $('#staffBody').innerHTML = rows.length ? rows.map((r, i) =>
     '<tr' + (r.active ? '' : ' style="opacity:.55"') + '><td>' + (i + 1) + '</td><td>' + esc(r.library) + '</td><td>' + esc(r.label) +
     (r.active ? '' : ' <span class="small">(செயலற்றவர்)</span>') + '</td><td>' + r.records + '</td><td>' +
+    '<button type="button" class="btn alt sm" data-sedit="' + r.id + '" style="margin-right:6px">திருத்து</button>' +
     (r.test ? '<button type="button" class="btn alt sm" data-stog="' + r.id + '" data-on="' + (r.active ? 1 : 0) + '">' + (r.active ? '⏸ செயலற்றதாக்கு (சோதனை)' : '▶ செயல்படுத்து (சோதனை)') + '</button>'
     : r.active ? '<button type="button" class="btn alt sm" data-sdel="' + r.id + '">நீக்கு</button>'
               : '<button type="button" class="btn alt sm" data-sact="' + r.id + '">மீண்டும் செயல்படுத்து</button>') +
     '</td></tr>').join('') : '<tr><td colspan="5">பணியாளர்கள் இல்லை. மேலே Excel ஏற்றவும்.</td></tr>';
 }
 $('#staffSearch').addEventListener('input', staffRender);
+function staffFormOpen(r){
+  staffEditId = r ? r.id : null;
+  $('#sf_title').textContent = r ? 'பணியாளர் விவரத்தைத் திருத்து' : 'புதிய பணியாளர் சேர்';
+  $('#sf_lib').innerHTML = '<option value="">— நூலகத்தைத் தேர்க —</option>' +
+    staffLibs.map(l => '<option value="' + l.id + '">' + esc(l.name) + '</option>').join('');
+  $('#sf_lib').value = r ? r.library_id : '';
+  $('#sf_name').value = r && !r.daily ? r.name : '';
+  $('#sf_no').value = r && !r.daily ? r.no : '';
+  $('#sf_daily').checked = !!(r && r.daily);
+  staffDailyToggle();
+  $('#m_staffForm').innerHTML = '';
+  $('#staffForm').style.display = '';
+  $('#staffForm').scrollIntoView({behavior:'smooth', block:'center'});
+}
+function staffDailyToggle(){
+  const dl = $('#sf_daily').checked;
+  $('#sf_name').disabled = dl; $('#sf_no').disabled = dl;
+}
+$('#sf_daily').addEventListener('change', staffDailyToggle);
+$('#staffAddBtn').addEventListener('click', () => staffFormOpen(null));
+$('#sf_cancel').addEventListener('click', () => { $('#staffForm').style.display = 'none'; staffEditId = null; });
+$('#sf_save').addEventListener('click', async () => {
+  const out = $('#m_staffForm'), btn = $('#sf_save');
+  const body = {library_id: $('#sf_lib').value, name: $('#sf_name').value, no: $('#sf_no').value, daily: $('#sf_daily').checked};
+  if (staffEditId) body.id = staffEditId;
+  btn.disabled = true;
+  try{
+    const j = await postJSON(staffEditId ? '/admin/api/staff/update' : '/admin/api/staff/add', body);
+    if (!j.success){ note(out, 'bad', j.message || 'சேமிக்க முடியவில்லை'); return; }
+    $('#staffForm').style.display = 'none'; staffEditId = null;
+    note($('#m_staffList'), 'ok', j.message || 'சேமிக்கப்பட்டது.');
+    loadStaff();
+  }catch(e){ note(out, 'bad', e.message); }
+  finally{ btn.disabled = false; }
+});
 $('#staffBody').addEventListener('click', async ev => {
+  const ed = ev.target.closest('[data-sedit]');
+  if (ed){ const r = staffRows.find(x => x.id === +ed.dataset.sedit); if (r) staffFormOpen(r); return; }
   const d = ev.target.closest('[data-sdel]'), a = ev.target.closest('[data-sact]'), tg = ev.target.closest('[data-stog]');
   if (!d && !a && !tg) return;
   const out = $('#m_staffList');
