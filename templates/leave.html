@@ -326,22 +326,25 @@ async function loadHistory(){
   const j = await api('/leave/api/history?staff_id=' + hStaff.value + '&year=' + hYear.value);
   if (!j.success){ $('#hOut').innerHTML = '<div class="msg bad">' + esc(j.message) + '</div>'; return; }
   const s = j.summary, left = j.casualTotal - s.casual;
+  const cur = j.year === j.currentYear;          // நடப்பு ஆண்டு: ஈட்டிய / மருத்துவ விடுப்பு வழக்கம்போல்; முடிந்த ஆண்டு: ஆண்டுவாரி மொத்தம் மட்டும்
+  const recs = cur ? j.records : j.records.filter(r => r.type !== 'earned' && r.type !== 'medical');
   const perm = Object.keys(j.permByMonth).map(m => MON[m] + ' ' + j.permByMonth[m]).join(' · ');
   $('#hOut').innerHTML =
     '<div class="stats"><div>தற்செயல் (எடுத்தது)<b>' + s.casual + '</b></div><div>தற்செயல் (மீதம்)<b>' + left + '</b></div>' +
     '<div>அனுமதி விடுப்பு<b>' + s.permission + '</b></div><div>மத விடுப்பு (எடுத்தது / ' + j.religiousTotal + ')<b>' + s.religious + '</b></div>' +
+    (cur ? '<div>ஈட்டிய (நாட்கள்)<b>' + s.earned + '</b></div><div>மருத்துவ (நாட்கள்)<b>' + s.medical + '</b></div>' : '') +
     '</div>' +
     (perm ? '<div class="info">அனுமதி விடுப்பு மாதவாரி: ' + esc(perm) + '</div>' : '') +
     '<div style="overflow-x:auto;margin-top:10px"><table><thead><tr><th>தேதி</th><th>வகை</th><th>விவரம்</th><th>நாட்கள்</th></tr></thead><tbody>' +
-    (j.records.length ? j.records.map(r => '<tr><td>' + esc(fmt(r.start)) + (r.start === r.end ? '' : '<br>– ' + esc(fmt(r.end))) + '</td><td>' + esc(r.typeLabel) + '</td><td>' + esc(r.detail) + '</td><td>' + (r.type === 'permission' ? '–' : r.days) + '</td></tr>').join('')
-      : '<tr><td colspan="4">இந்த ஆண்டில் தற்செயல் / அனுமதி / மத விடுப்புப் பதிவுகள் இல்லை.</td></tr>') + '</tbody></table></div>' + longTermHtml(j.longTerm || []);
+    (recs.length ? recs.map(r => '<tr><td>' + esc(fmt(r.start)) + (r.start === r.end ? '' : '<br>– ' + esc(fmt(r.end))) + '</td><td>' + esc(r.typeLabel) + '</td><td>' + esc(r.detail) + '</td><td>' + (r.type === 'permission' ? '–' : r.days) + '</td></tr>').join('')
+      : '<tr><td colspan="4">இந்த ஆண்டில் விடுப்புப் பதிவுகள் இல்லை.</td></tr>') + '</tbody></table></div>' + longTermHtml(j.longTerm || []);
 }
 function longTermHtml(lt){
-  if (!lt.length) return '<h3 style="margin:16px 0 4px">ஈட்டிய / மருத்துவ விடுப்பு</h3><div class="info">ஈட்டிய, மருத்துவ விடுப்புப் பதிவுகள் இல்லை.</div>';
+  if (!lt.length) return '';
   const grp = (y, key, title, g) => g.records.length
     ? '<details><summary><span>' + y + ' ' + title + ' நாட்கள்</span><b>' + g.days + '</b></summary><div class="in2"><table><thead><tr><th>தேதி</th><th>விவரம்</th><th>நாட்கள்</th></tr></thead><tbody>' +
       g.records.map(r => '<tr><td>' + esc(fmt(r.start)) + (r.start === r.end ? '' : '<br>– ' + esc(fmt(r.end))) + '</td><td>' + esc(r.detail) + '</td><td>' + r.days + '</td></tr>').join('') + '</tbody></table></div></details>' : '';
-  return '<h3 style="margin:16px 0 2px">ஈட்டிய / மருத்துவ விடுப்பு — ஆண்டுவாரி</h3><div class="lt">' +
+  return '<h3 style="margin:16px 0 2px">ஈட்டிய / மருத்துவ விடுப்பு — முடிந்த ஆண்டுகள்</h3><div class="lt">' +
     lt.map(o => grp(o.year, 'earned', 'ஈட்டிய விடுப்பு', o.earned) + grp(o.year, 'medical', 'மருத்துவ விடுப்பு', o.medical)).join('') + '</div>';
 }
 

@@ -628,8 +628,9 @@ def leave_history():
         g = long_by_year.setdefault(y, {'earned': {'days': 0.0, 'records': []}, 'medical': {'days': 0.0, 'records': []}})
         g[r['leave_type']]['days'] += float(r['days'])
         g[r['leave_type']]['records'].append(_record_json(r))
+    # முடிவடைந்த ஆண்டுகளுக்கு மட்டும் (நடப்பு ஆண்டு வழக்கம்போல் பட்டியலிலேயே காட்டப்படும்)
     long_term = [{'year': y, 'earned': long_by_year[y]['earned'], 'medical': long_by_year[y]['medical']}
-                 for y in sorted(long_by_year, reverse=True)]
+                 for y in sorted(long_by_year, reverse=True) if y < _today().year]
     for r in rows:
         if r['leave_type'] == 'permission':
             summary['permission'] += 1
@@ -638,7 +639,7 @@ def leave_history():
             summary[r['leave_type']] += float(r['days'])
     return jsonify(success=True, year=year, library=staff['lib'], label=staff_label(staff['staff_name'], staff['staff_no'], staff['is_daily_wage'], staff['lib']),
                    summary=summary, casualTotal=CL_YEARLY, religiousTotal=RL_YEARLY, permByMonth=perm_by_month,
-                   records=[_record_json(r) for r in rows if r['leave_type'] not in ('earned', 'medical')], longTerm=long_term)
+                   records=[_record_json(r) for r in rows], longTerm=long_term, currentYear=_today().year)
 
 
 @leave.get('/leave/api/today')
