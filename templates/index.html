@@ -4892,30 +4892,29 @@ window.addEventListener('load', function () {
 </script>
 <!-- ===== சில்லறைச் செலவினப் பக்க அனிமேஷன்கள் (பக்கவாட்டு) ===== -->
 <style>
-.an-side{position:fixed;bottom:0;z-index:1;pointer-events:none;opacity:0;transition:opacity .45s ease;display:flex;align-items:flex-end}
+.an-side{position:fixed;top:6px;bottom:0;z-index:1;pointer-events:none;opacity:0;transition:opacity .45s ease}
 .an-side.on{opacity:1}
 #anSideL{left:0}
 #anSideR{right:0}
-.an-side svg{width:100%;height:auto;max-height:78vh;overflow:hidden}
+.an-side svg{display:block;width:100%;height:100%;overflow:hidden}
 /* பெரிய திரை: அட்டைக்கு வெளியே உள்ள காலி இடம் */
-@media(min-width:1100px){.an-side{width:calc((100vw - 740px)/2);max-width:300px}}
-/* சிறிய திரை: படிவத்தின் மேல் மங்கலான பின்னணி (எழுத்துகள் தெளிவாக இருக்கும்) */
+@media(min-width:1100px){.an-side{width:calc((100vw - 740px)/2);max-width:340px}}
+/* சிறிய திரை: முழு உயரம், படிவத்தின் மேல் மங்கலாக */
 @media(max-width:1099px){
-  .an-side{width:min(44vw,210px);z-index:50}
-  .an-side.on{opacity:.15}
+  .an-side{top:0;width:min(46vw,230px);z-index:50}
+  .an-side.on{opacity:.17}
 }
 @media(prefers-reduced-motion:reduce){.an-side *{animation:none!important}}
 
 .an-spin{transform-box:fill-box;transform-origin:center;animation:anSpin 1s linear infinite}
-.an-spin-s{animation-duration:3s}
+.an-spin-s{animation-duration:14s}
 .an-bob{transform-box:fill-box;transform-origin:center bottom;animation:anBob 1.6s ease-in-out infinite}
 .an-tc{transform-box:fill-box;transform-origin:center top}
 .an-tl{transform-box:fill-box;transform-origin:left top}
-.an-bc{transform-box:fill-box;transform-origin:center bottom}
-.an-lc{transform-box:fill-box;transform-origin:left center}
 .an-flip{transform-box:fill-box;transform-origin:left center;animation:anFlip 2.8s ease-in-out infinite}
 .an-flip.d2{animation-delay:-1.4s}
 .an-swing{animation:anSwing 2s ease-in-out infinite}
+.an-swing-s{animation:anSwingS 2.6s ease-in-out infinite}
 .an-swing-fast{animation:anSwingF .9s ease-in-out infinite}
 .an-leg1{animation:anLeg .8s ease-in-out infinite}
 .an-leg2{animation:anLeg .8s ease-in-out infinite reverse}
@@ -4936,14 +4935,18 @@ window.addEventListener('load', function () {
 .an-tick{stroke-dasharray:80;stroke-dashoffset:80;animation:anTick 2.6s ease-out infinite}
 .an-twinkle{transform-box:fill-box;transform-origin:center;animation:anTwinkle 1.6s ease-in-out infinite}
 .an-twinkle.d2{animation-delay:-.8s}
+.an-float{animation:anFloat 3.4s ease-in-out infinite}
+.an-drift{animation:anDrift 16s ease-in-out infinite alternate}
+.an-flap{transform-box:fill-box;transform-origin:center;animation:anFlap .7s ease-in-out infinite}
 .an-fade{animation:anFadeIn .6s ease both}
 @keyframes anSpin{to{transform:rotate(360deg)}}
 @keyframes anBob{0%,100%{transform:scaleY(1)}50%{transform:scaleY(.97) translateY(1px)}}
 @keyframes anFlip{0%{transform:scaleX(1);opacity:1}60%{transform:scaleX(-1);opacity:1}70%{transform:scaleX(-1);opacity:0}99%{transform:scaleX(1);opacity:0}100%{transform:scaleX(1);opacity:1}}
 @keyframes anSwing{0%,100%{transform:rotate(-14deg)}50%{transform:rotate(14deg)}}
+@keyframes anSwingS{0%,100%{transform:rotate(-5deg)}50%{transform:rotate(5deg)}}
 @keyframes anSwingF{0%,100%{transform:rotate(-35deg)}50%{transform:rotate(15deg)}}
 @keyframes anLeg{0%,100%{transform:rotate(-22deg)}50%{transform:rotate(22deg)}}
-@keyframes anGlow{0%,100%{opacity:.35;transform:scale(1)}40%{opacity:.8;transform:scale(1.15)}55%{opacity:.4}70%{opacity:.85}}
+@keyframes anGlow{0%,100%{opacity:.35;transform:scale(1)}40%{opacity:.9;transform:scale(1.15)}55%{opacity:.4}70%{opacity:.95}}
 @keyframes anCoin{0%,100%{transform:translateY(0)}50%{transform:translateY(-14px)}}
 @keyframes anDriveR{from{transform:translateX(-130px)}to{transform:translateX(210px)}}
 @keyframes anDriveL{from{transform:translateX(210px)}to{transform:translateX(-130px)}}
@@ -4952,173 +4955,198 @@ window.addEventListener('load', function () {
 @keyframes anLetter{0%{transform:translate(0,0);opacity:1}60%{transform:translate(52px,24px);opacity:1}75%{transform:translate(58px,26px);opacity:0}100%{transform:translate(0,0);opacity:0}}
 @keyframes anShrink{0%,10%{transform:scaleY(1) scaleX(1)}70%{transform:scaleY(.4) scaleX(.9)}85%{transform:scaleY(.4) scaleX(.9);opacity:1}95%{opacity:0;transform:scaleY(.4)}100%{transform:scaleY(1);opacity:1}}
 @keyframes anLeaf{0%{transform:translate(0,0) rotate(0);opacity:0}15%{opacity:1}100%{transform:translate(-36px,-48px) rotate(200deg);opacity:0}}
-@keyframes anDust{0%{transform:scale(.3);opacity:.7}100%{transform:scale(1.8);opacity:0}}
+@keyframes anDust{0%{transform:scale(.3);opacity:.8}100%{transform:scale(1.8);opacity:0}}
 @keyframes anGrow{0%{transform:scaleX(0)}70%,100%{transform:scaleX(1)}}
 @keyframes anPen{0%{transform:translate(0,0)}70%,100%{transform:translate(40px,0)}}
 @keyframes anTick{0%{stroke-dashoffset:80}50%,85%{stroke-dashoffset:0}100%{stroke-dashoffset:0;opacity:.2}}
 @keyframes anTwinkle{0%,100%{transform:scale(.4);opacity:.3}50%{transform:scale(1.1);opacity:1}}
-@keyframes anFadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes anFloat{0%,100%{transform:translateY(0) rotate(-6deg)}50%{transform:translateY(-9px) rotate(6deg)}}
+@keyframes anDrift{from{transform:translateX(-12px)}to{transform:translateX(12px)}}
+@keyframes anFlap{0%,100%{transform:scaleY(1)}50%{transform:scaleY(.35)}}
+@keyframes anFadeIn{from{opacity:0}to{opacity:1}}
 </style>
 
 <script>
 (function(){
-  var SK='#f2c9a0', INK='#1f2937';
-  var GND='<rect x="0" y="236" width="200" height="4" rx="2" fill="'+INK+'" opacity=".25"/>';
-  function head(cx,cy,hair){
-    return '<circle cx="'+cx+'" cy="'+cy+'" r="16" fill="'+SK+'"/>'+
-      '<path d="M'+(cx-16)+' '+(cy-2)+'a16 16 0 0 1 32 0q-16-9-32 0z" fill="'+(hair||'#3b2f2f')+'"/>';
+  var INK='#1d3b66', GOLD='#c8961e';
+  /* ---------- அடிப்படை வரைபடக் கூறுகள் (line drawing) ---------- */
+  function head(cx,cy){
+    return '<circle cx="'+cx+'" cy="'+cy+'" r="16" fill="#fff"/>'+
+      '<path d="M'+(cx-16)+' '+(cy-3)+'a16 16 0 0 1 32 0"/><path d="M'+(cx-9)+' '+(cy-9)+'q9-6 18 0"/>'+
+      '<circle cx="'+(cx-5)+'" cy="'+(cy+1)+'" r="1.4" fill="'+INK+'" stroke="none"/><circle cx="'+(cx+5)+'" cy="'+(cy+1)+'" r="1.4" fill="'+INK+'" stroke="none"/>'+
+      '<path d="M'+(cx-5)+' '+(cy+7)+'q5 4 10 0"/>';
   }
-  function svg(inner,mirror){
-    return '<svg viewBox="0 0 200 260" xmlns="http://www.w3.org/2000/svg" class="an-fade">'+
-      (mirror?'<g transform="translate(200,0) scale(-1,1)">':'<g>')+GND+inner+'</g></svg>';
+  function torso(x,y,w,h){return '<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="10" fill="#fff"/><path d="M'+(x+w/2-8)+' '+y+'q8 8 16 0" stroke="'+GOLD+'"/>';}
+  function leg(x,y,h){return '<rect x="'+x+'" y="'+y+'" width="13" height="'+h+'" rx="5" fill="#fff"/>';}
+  function wheel(cx){
+    return '<circle cx="'+cx+'" cy="206" r="10" fill="#fff"/><circle cx="'+cx+'" cy="206" r="3"/>'+
+      '<g class="an-spin"><path d="M'+(cx-8)+' 206h16M'+cx+' 198v16"/></g>';
   }
-  /* பக்கங்கள் புரளும் செய்தித்தாள் */
   function paper(x,y,w,h){
     var hw=w/2;
-    function half(px){
-      var l='';
-      for(var i=0;i<5;i++){l+='<rect x="'+(px+6)+'" y="'+(y+16+i*9)+'" width="'+(hw-12)+'" height="3" fill="#9ca3af"/>';}
-      return '<rect x="'+px+'" y="'+y+'" width="'+hw+'" height="'+h+'" fill="#fff" stroke="#6b7280"/>'+
-        '<rect x="'+(px+6)+'" y="'+(y+5)+'" width="'+(hw-12)+'" height="6" fill="#374151"/>'+l;
+    function pg(px){
+      var d='';for(var i=0;i<5;i++){d+='M'+(px+6)+' '+(y+17+i*9)+'h'+(hw-12);}
+      return '<rect x="'+px+'" y="'+y+'" width="'+hw+'" height="'+h+'" fill="#fff"/>'+
+        '<rect x="'+(px+6)+'" y="'+(y+5)+'" width="'+(hw-12)+'" height="6" stroke="'+GOLD+'"/><path d="'+d+'" stroke-width="1.4"/>';
     }
-    var flipLines='';
-    for(var j=0;j<5;j++){flipLines+='<rect x="'+(x+hw+6)+'" y="'+(y+16+j*9)+'" width="'+(hw-12)+'" height="3" fill="#b6bcc6"/>';}
-    var fp='<rect x="'+(x+hw)+'" y="'+y+'" width="'+hw+'" height="'+h+'" fill="#f3f4f6" stroke="#6b7280"/>'+
-      '<rect x="'+(x+hw+6)+'" y="'+(y+5)+'" width="'+(hw-12)+'" height="6" fill="#4b5563"/>'+flipLines;
-    return half(x)+half(x+hw)+'<g class="an-flip">'+fp+'</g><g class="an-flip d2">'+fp+'</g>';
-  }
-  /* 1. நாளிதழ் படிப்பவர் */
-  function news(shirt,mirror){
-    return svg(
-      '<rect x="70" y="176" width="64" height="7" rx="3" fill="#8b5e3c"/><rect x="76" y="183" width="5" height="53" fill="#8b5e3c"/><rect x="123" y="183" width="5" height="53" fill="#8b5e3c"/>'+
-      '<g class="an-bob">'+head(100,92)+
-      '<rect x="80" y="110" width="40" height="62" rx="10" fill="'+shirt+'"/></g>'+
-      '<rect x="82" y="166" width="52" height="13" rx="6" fill="#374151"/><rect x="122" y="170" width="12" height="64" rx="5" fill="#374151"/>'+
-      paper(56,118,88,62)+
-      '<circle cx="56" cy="152" r="5" fill="'+SK+'"/><circle cx="144" cy="152" r="5" fill="'+SK+'"/>',mirror);
-  }
-  /* 2அ. புத்தகம் அடுக்குபவர் */
-  function stack(){
-    return svg(
-      '<rect x="130" y="223" width="56" height="13" fill="#2563eb"/><rect x="134" y="210" width="50" height="13" fill="#dc2626"/><rect x="132" y="197" width="52" height="13" fill="#16a34a"/>'+
-      '<g class="an-carry"><rect x="136" y="186" width="44" height="11" fill="#f59e0b" stroke="#92400e"/></g>'+
-      head(66,82)+'<rect x="48" y="100" width="36" height="60" rx="10" fill="#7c3aed"/>'+
-      '<rect x="51" y="156" width="13" height="78" rx="5" fill="#374151"/><rect x="68" y="156" width="13" height="78" rx="5" fill="#374151"/>'+
-      '<path d="M82 110 L88 156" stroke="'+SK+'" stroke-width="7" stroke-linecap="round"/>');
-  }
-  /* 2ஆ. கூட்டுபவர் */
-  function sweep(){
-    return svg(
-      '<circle cx="62" cy="230" r="5" fill="#a8a29e" class="an-dust"/><circle cx="50" cy="228" r="4" fill="#a8a29e" class="an-dust d2"/>'+
-      '<g class="an-bob">'+head(110,82)+'<rect x="92" y="100" width="36" height="60" rx="10" fill="#0d9488"/></g>'+
-      '<rect x="94" y="156" width="13" height="78" rx="5" fill="#374151"/><rect x="112" y="156" width="13" height="78" rx="5" fill="#374151"/>'+
-      '<g class="an-swing an-tc"><line x1="98" y1="126" x2="70" y2="226" stroke="#92400e" stroke-width="4" stroke-linecap="round"/>'+
-      '<path d="M54 226h32l6 10h-44z" fill="#d6a14a"/></g>'+
-      '<path d="M96 110 L100 128" stroke="'+SK+'" stroke-width="7" stroke-linecap="round"/>');
-  }
-  /* 3அ. மின்கட்டணம் */
-  function power(){
-    var rays='';
-    for(var i=0;i<8;i++){var a=i*Math.PI/4;rays+='<line x1="'+(70+34*Math.cos(a))+'" y1="'+(90+34*Math.sin(a))+'" x2="'+(70+44*Math.cos(a))+'" y2="'+(90+44*Math.sin(a))+'" stroke="#fbbf24" stroke-width="3" stroke-linecap="round"/>';}
-    return svg(
-      '<line x1="70" y1="0" x2="70" y2="58" stroke="#374151" stroke-width="3"/>'+
-      '<g class="an-glow"><circle cx="70" cy="90" r="40" fill="#fde68a"/></g><g class="an-glow">'+rays+'</g>'+
-      '<rect x="60" y="56" width="20" height="14" rx="3" fill="#6b7280"/><circle cx="70" cy="90" r="22" fill="#fde047" stroke="#ca8a04" stroke-width="2"/>'+
-      '<path d="M62 92l6 8 3-8 6 8" stroke="#a16207" stroke-width="2" fill="none"/>'+
-      '<rect x="108" y="140" width="72" height="92" rx="8" fill="#e5e7eb" stroke="#6b7280" stroke-width="2"/>'+
-      '<rect x="116" y="148" width="56" height="18" rx="3" fill="#111827"/><text x="144" y="161" font-size="12" fill="#4ade80" text-anchor="middle" font-family="monospace">kWh</text>'+
-      '<circle cx="144" cy="196" r="22" fill="#fff" stroke="#6b7280"/><g class="an-spin"><line x1="130" y1="196" x2="158" y2="196" stroke="#dc2626" stroke-width="4"/><line x1="144" y1="182" x2="144" y2="210" stroke="#dc2626" stroke-width="2" opacity=".5"/></g>'+
-      '<circle cx="144" cy="196" r="3" fill="#374151"/>');
-  }
-  /* 3ஆ. வாடகை */
-  function rent(){
-    return svg(
-      '<polygon points="36,132 100,80 164,132" fill="#b45309"/><rect x="48" y="132" width="104" height="104" fill="#fde68a" stroke="#b45309" stroke-width="2"/>'+
-      '<rect x="88" y="170" width="26" height="66" fill="#92400e"/><circle cx="108" cy="204" r="2.5" fill="#fde68a"/>'+
-      '<rect x="58" y="146" width="24" height="22" fill="#bae6fd" stroke="#0369a1"/><rect x="120" y="146" width="24" height="22" fill="#bae6fd" stroke="#0369a1"/>'+
-      '<g class="an-coin"><circle cx="100" cy="52" r="15" fill="#fbbf24" stroke="#b45309" stroke-width="2"/><text x="100" y="58" font-size="17" text-anchor="middle" fill="#92400e" font-weight="700">₹</text></g>'+
-      '<g class="an-swing an-tc"><line x1="170" y1="0" x2="170" y2="46" stroke="#6b7280"/><circle cx="170" cy="54" r="8" fill="none" stroke="#ca8a04" stroke-width="3"/><rect x="167.5" y="62" width="5" height="26" fill="#ca8a04"/><rect x="172" y="78" width="8" height="4" fill="#ca8a04"/><rect x="172" y="85" width="6" height="4" fill="#ca8a04"/></g>');
-  }
-  function wheel(cx){
-    return '<circle cx="'+cx+'" cy="206" r="10" fill="#111827"/><circle cx="'+cx+'" cy="206" r="4" fill="#9ca3af"/><g class="an-spin"><line x1="'+(cx-8)+'" y1="206" x2="'+(cx+8)+'" y2="206" stroke="#9ca3af" stroke-width="2"/><line x1="'+cx+'" y1="198" x2="'+cx+'" y2="214" stroke="#9ca3af" stroke-width="2"/></g>';
-  }
-  /* 4அ. பேருந்து */
-  function bus(){
-    var win='';for(var i=0;i<4;i++){win+='<rect x="'+(8+i*22)+'" y="168" width="17" height="14" rx="2" fill="#e0f2fe"/>';}
-    return svg(
-      '<rect x="0" y="214" width="200" height="22" fill="#4b5563"/><line x1="0" y1="226" x2="200" y2="226" stroke="#fde68a" stroke-width="2" class="an-road"/>'+
-      '<g class="an-driveR"><rect x="0" y="160" width="100" height="46" rx="8" fill="#f59e0b"/>'+win+'<rect x="0" y="190" width="100" height="5" fill="#b45309"/>'+wheel(22)+wheel(76)+'</g>');
-  }
-  /* 4ஆ. போக்குவரத்து (பதிவேடு வாகனம்) */
-  function van(){
-    return svg(
-      '<rect x="0" y="214" width="200" height="22" fill="#4b5563"/><line x1="0" y1="226" x2="200" y2="226" stroke="#fde68a" stroke-width="2" class="an-road"/>'+
-      '<g class="an-driveL"><rect x="0" y="176" width="62" height="30" rx="4" fill="#2563eb"/><path d="M62 186h20l10 12v8H62z" fill="#1d4ed8"/><rect x="68" y="190" width="12" height="8" fill="#e0f2fe"/>'+
-      '<g class="an-bob"><rect x="6" y="160" width="20" height="16" fill="#dc2626"/><rect x="28" y="162" width="22" height="14" fill="#16a34a"/><rect x="12" y="148" width="22" height="12" fill="#f59e0b"/></g>'+
-      wheel(18)+wheel(76)+'</g>');
-  }
-  /* 5அ. தபால்காரர் */
-  function postman(){
-    return svg(
-      '<rect x="144" y="170" width="38" height="66" rx="10" fill="#dc2626"/><rect x="150" y="184" width="26" height="4" rx="2" fill="#7f1d1d"/><rect x="144" y="170" width="38" height="8" rx="4" fill="#b91c1c"/>'+
-      '<g class="an-letter"><rect x="96" y="150" width="20" height="13" fill="#fff" stroke="#6b7280"/><path d="M96 150l10 7 10-7" fill="none" stroke="#6b7280"/></g>'+
-      '<g class="an-leg1 an-tc"><rect x="55" y="156" width="13" height="78" rx="5" fill="#475569"/></g><g class="an-leg2 an-tc"><rect x="72" y="156" width="13" height="78" rx="5" fill="#475569"/></g>'+
-      '<g class="an-bob">'+head(70,82,'#3b2f2f')+'<path d="M52 74h36l-4-10H56z" fill="#15803d"/><rect x="52" y="100" width="36" height="58" rx="10" fill="#16a34a"/>'+
-      '<rect x="46" y="118" width="22" height="26" rx="4" fill="#92400e"/></g>'+
-      '<path d="M86 110 L100 152" stroke="'+SK+'" stroke-width="7" stroke-linecap="round"/>');
-  }
-  /* 5ஆ. பதிவேடு திறத்தல் */
-  function register(){
-    var ls='',ls2='';
-    for(var i=0;i<6;i++){ls+='<rect x="48" y="'+(150+i*11)+'" width="44" height="2.5" fill="#cbd5e1"/>';ls2+='<rect x="108" y="'+(150+i*11)+'" width="44" height="2.5" fill="#cbd5e1"/>';}
-    return svg(
-      '<rect x="20" y="226" width="160" height="10" rx="3" fill="#8b5e3c"/>'+
-      '<rect x="36" y="134" width="64" height="92" fill="#fef3c7" stroke="#92400e"/><rect x="100" y="134" width="64" height="92" fill="#fffbeb" stroke="#92400e"/>'+ls+ls2+
-      '<rect x="48" y="171" width="40" height="3" fill="#1d4ed8" class="an-grow"/>'+
-      '<g class="an-flip"><rect x="100" y="134" width="64" height="92" fill="#fef9e7" stroke="#92400e"/><rect x="108" y="150" width="44" height="2.5" fill="#cbd5e1"/><rect x="108" y="172" width="44" height="2.5" fill="#cbd5e1"/></g>'+
-      '<g class="an-pen"><rect x="46" y="150" width="4" height="22" rx="2" fill="#1d4ed8" transform="rotate(25 48 160)"/></g>'+
-      '<rect x="100" y="132" width="3" height="96" fill="#92400e"/>');
+    return pg(x)+pg(x+hw)+'<g class="an-flip">'+pg(x+hw)+'</g><g class="an-flip d2">'+pg(x+hw)+'</g>';
   }
   function building(x){
-    return '<rect x="'+x+'" y="150" width="70" height="86" fill="#fef3c7" stroke="#92400e" stroke-width="2"/><polygon points="'+(x-6)+',150 '+(x+35)+',116 '+(x+76)+',150" fill="#b45309"/>'+
-      '<rect x="'+(x+27)+'" y="190" width="16" height="46" fill="#92400e"/><rect x="'+(x+8)+'" y="166" width="16" height="16" fill="#bae6fd"/><rect x="'+(x+46)+'" y="166" width="16" height="16" fill="#bae6fd"/>';
+    return '<rect x="'+x+'" y="150" width="70" height="86" fill="#fff"/><path d="M'+(x-6)+' 150L'+(x+35)+' 116L'+(x+76)+' 150z" fill="#fff"/>'+
+      '<rect x="'+(x+27)+'" y="190" width="16" height="46"/><rect x="'+(x+8)+'" y="166" width="16" height="16"/><rect x="'+(x+46)+'" y="166" width="16" height="16"/>';
   }
-  /* 6. புதர் அகற்றுதல் */
-  function bush(shirt,mirror){
-    return svg(
-      building(122)+
-      '<g class="an-shrink"><ellipse cx="90" cy="214" rx="26" ry="20" fill="#15803d"/><ellipse cx="72" cy="222" rx="20" ry="14" fill="#16a34a"/><ellipse cx="108" cy="224" rx="18" ry="12" fill="#22c55e"/></g>'+
-      '<ellipse cx="84" cy="196" rx="4" ry="2.5" fill="#22c55e" class="an-leaf"/><ellipse cx="90" cy="200" rx="4" ry="2.5" fill="#16a34a" class="an-leaf d2"/><ellipse cx="80" cy="204" rx="4" ry="2.5" fill="#4ade80" class="an-leaf d3"/>'+
-      '<g class="an-bob">'+head(30,88,'#111827')+'<rect x="12" y="106" width="36" height="58" rx="10" fill="'+shirt+'"/></g>'+
-      '<rect x="14" y="160" width="13" height="74" rx="5" fill="#374151"/><rect x="32" y="160" width="13" height="74" rx="5" fill="#374151"/>'+
-      '<g class="an-swing-fast an-tl"><path d="M44 116 L72 150" stroke="'+SK+'" stroke-width="7" stroke-linecap="round"/><path d="M68 144q26 0 22 26-4-14-22-14z" fill="#9ca3af" stroke="#4b5563"/></g>',mirror);
+
+  /* ---------- கதாபாத்திரக் காட்சிகள் (தரை y=236) ---------- */
+  function news(m){return m?'<g transform="translate(200,0) scale(-1,1)">'+newsC()+'</g>':newsC();}
+  function newsC(){
+    return '<rect x="70" y="176" width="64" height="7" rx="3"/><path d="M78 183v53M126 183v53"/>'+
+      '<g class="an-bob">'+head(100,92)+torso(80,110,40,62)+'</g>'+
+      '<rect x="82" y="166" width="52" height="13" rx="6" fill="#fff"/>'+leg(122,170,64).replace('width="13"','width="12"')+
+      paper(56,118,88,62)+'<circle cx="56" cy="152" r="5" fill="#fff"/><circle cx="144" cy="152" r="5" fill="#fff"/>';
   }
-  /* 7. நிறைவு */
+  function stack(){
+    return '<rect x="130" y="223" width="56" height="13"/><rect x="134" y="210" width="50" height="13"/><rect x="132" y="197" width="52" height="13"/>'+
+      '<path d="M138 226v7M142 213v7M140 200v7" stroke="'+GOLD+'"/>'+
+      '<g class="an-carry"><rect x="136" y="186" width="44" height="11" stroke="'+GOLD+'" fill="#fff"/><path d="M142 186v11" stroke="'+GOLD+'"/></g>'+
+      leg(51,156,78)+leg(68,156,78)+head(66,82)+torso(48,100,36,60)+
+      '<path d="M82 110L88 156"/><circle cx="88" cy="158" r="4" fill="#fff"/>';
+  }
+  function sweep(){
+    return '<circle cx="62" cy="230" r="5" class="an-dust"/><circle cx="50" cy="228" r="4" class="an-dust d2"/>'+
+      leg(94,156,78)+leg(112,156,78)+'<g class="an-bob">'+head(110,82)+torso(92,100,36,60)+'</g>'+
+      '<g class="an-swing an-tc"><path d="M98 126L70 226"/><path d="M54 226h32l6 10h-44z" fill="#fff" stroke="'+GOLD+'"/><path d="M62 230v6M70 230v6M78 230v6" stroke="'+GOLD+'"/></g>'+
+      '<path d="M96 110L100 128"/>';
+  }
+  function power(){
+    var rays='';
+    for(var i=0;i<8;i++){var a=i*Math.PI/4;rays+='M'+(70+30*Math.cos(a))+' '+(90+30*Math.sin(a))+'L'+(70+40*Math.cos(a))+' '+(90+40*Math.sin(a));}
+    return '<path d="M70 -1200V56"/>'+
+      '<g class="an-glow"><circle cx="70" cy="90" r="46" stroke="'+GOLD+'" stroke-dasharray="3 6"/><path d="'+rays+'" stroke="'+GOLD+'" stroke-width="3"/></g>'+
+      '<rect x="60" y="56" width="20" height="14" rx="3" fill="#fff"/><circle cx="70" cy="90" r="22" fill="#fff" stroke="'+GOLD+'"/>'+
+      '<path d="M62 94l6-9 4 9 6-9" stroke="'+GOLD+'"/>'+
+      '<rect x="108" y="140" width="72" height="92" rx="8" fill="#fff"/><rect x="116" y="148" width="56" height="18" rx="3"/>'+
+      '<text x="144" y="161" font-size="11" fill="'+INK+'" stroke="none" text-anchor="middle" font-family="monospace">kWh</text>'+
+      '<circle cx="144" cy="196" r="22" fill="#fff"/><g class="an-spin"><path d="M130 196h28" stroke="'+GOLD+'" stroke-width="3.5"/><path d="M144 182v28" opacity=".5"/></g><circle cx="144" cy="196" r="3" fill="'+INK+'"/>'+
+      '<path d="M144 232v4M110 236h68"/>';
+  }
+  function rent(){
+    return '<path d="M36 132L100 80L164 132z" fill="#fff"/><rect x="48" y="132" width="104" height="104" fill="#fff"/>'+
+      '<rect x="88" y="170" width="26" height="66"/><circle cx="108" cy="204" r="2.5" fill="'+INK+'"/>'+
+      '<rect x="58" y="146" width="24" height="22"/><path d="M70 146v22M58 157h24"/><rect x="120" y="146" width="24" height="22"/><path d="M132 146v22M120 157h24"/>'+
+      '<g class="an-coin"><circle cx="100" cy="52" r="15" fill="#fff" stroke="'+GOLD+'"/><text x="100" y="58" font-size="17" text-anchor="middle" fill="'+GOLD+'" stroke="none" font-weight="700">₹</text></g>'+
+      '<path d="M170 -1200V-30"/>'+
+      '<g class="an-swing-s an-tc"><path d="M170 -30V46"/><circle cx="170" cy="54" r="8"/><path d="M170 62V90M170 78h8M170 86h6"/></g>';
+  }
+  function bus(){
+    var win='';for(var i=0;i<4;i++){win+='<rect x="'+(8+i*22)+'" y="168" width="17" height="14" rx="2"/>';}
+    return '<path d="M0 214H200"/><path d="M0 226H200" class="an-road" stroke="'+GOLD+'"/>'+
+      '<g class="an-driveR"><rect x="0" y="160" width="100" height="46" rx="8" fill="#fff"/>'+win+'<path d="M0 190H100" stroke="'+GOLD+'"/>'+wheel(22)+wheel(76)+'</g>';
+  }
+  function van(){
+    return '<path d="M0 214H200"/><path d="M0 226H200" class="an-road" stroke="'+GOLD+'"/>'+
+      '<g class="an-driveL"><rect x="0" y="176" width="62" height="30" rx="4" fill="#fff"/><path d="M62 186h20l10 12v8H62z" fill="#fff"/><rect x="68" y="190" width="12" height="8"/>'+
+      '<g class="an-bob"><rect x="6" y="160" width="20" height="16"/><rect x="28" y="162" width="22" height="14"/><rect x="12" y="148" width="22" height="12" stroke="'+GOLD+'"/></g>'+
+      wheel(18)+wheel(76)+'</g>';
+  }
+  function postman(){
+    return '<rect x="144" y="170" width="38" height="66" rx="10" fill="#fff"/><path d="M144 180H182M150 188h26" stroke="'+GOLD+'"/>'+
+      '<g class="an-letter"><rect x="96" y="150" width="20" height="13" fill="#fff"/><path d="M96 150l10 7 10-7"/></g>'+
+      '<g class="an-leg1 an-tc">'+leg(55,156,78)+'</g><g class="an-leg2 an-tc">'+leg(72,156,78)+'</g>'+
+      '<g class="an-bob">'+head(70,82)+'<path d="M52 74h36l-4-10H56z" fill="#fff" stroke="'+GOLD+'"/>'+torso(52,100,36,58)+'<rect x="46" y="118" width="22" height="26" rx="4" fill="#fff" stroke="'+GOLD+'"/></g>'+
+      '<path d="M86 110L100 152"/>';
+  }
+  function register(){
+    var l1='',l2='';
+    for(var i=0;i<6;i++){l1+='M46 '+(150+i*11)+'h44';l2+='M110 '+(150+i*11)+'h44';}
+    return '<path d="M20 226H180V236H20z" fill="#fff"/>'+
+      '<rect x="36" y="134" width="64" height="92" fill="#fff"/><rect x="100" y="134" width="64" height="92" fill="#fff"/>'+
+      '<path d="'+l1+l2+'" stroke-width="1.4"/>'+
+      '<path d="M48 171h40" stroke="'+GOLD+'" stroke-width="3" class="an-grow"/>'+
+      '<g class="an-flip"><rect x="100" y="134" width="64" height="92" fill="#fff"/><path d="M110 150h44M110 172h44" stroke-width="1.4"/></g>'+
+      '<g class="an-pen"><path d="M46 172L52 150" stroke="'+GOLD+'" stroke-width="4"/></g><path d="M100 132V228"/>';
+  }
+  function bush(m){return m?'<g transform="translate(200,0) scale(-1,1)">'+bushC()+'</g>':bushC();}
+  function bushC(){
+    return building(122)+
+      '<g class="an-shrink"><ellipse cx="90" cy="214" rx="26" ry="20" fill="#fff"/><ellipse cx="72" cy="222" rx="20" ry="14" fill="#fff"/><ellipse cx="108" cy="224" rx="18" ry="12" fill="#fff"/><path d="M82 208q6-6 12 0M66 220q5-5 10 0M102 222q5-5 10 0" stroke="'+GOLD+'"/></g>'+
+      '<ellipse cx="84" cy="196" rx="4" ry="2.5" class="an-leaf" stroke="'+GOLD+'"/><ellipse cx="90" cy="200" rx="4" ry="2.5" class="an-leaf d2" stroke="'+GOLD+'"/><ellipse cx="80" cy="204" rx="4" ry="2.5" class="an-leaf d3" stroke="'+GOLD+'"/>'+
+      leg(14,160,74)+leg(32,160,74)+'<g class="an-bob">'+head(30,88)+torso(12,106,36,58)+'</g>'+
+      '<g class="an-swing-fast an-tl"><path d="M44 116L72 150"/><path d="M68 144q26 0 22 26-4-14-22-14z" fill="#fff" stroke="'+GOLD+'"/></g>';
+  }
   function doneL(){
-    return svg('<circle cx="100" cy="150" r="50" fill="#dcfce7" stroke="#16a34a" stroke-width="5"/><path class="an-tick" d="M74 152l18 18 36-38" fill="none" stroke="#16a34a" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>');
+    return '<circle cx="100" cy="150" r="50" fill="#fff"/><circle cx="100" cy="150" r="58" stroke="'+GOLD+'" stroke-dasharray="3 7"/><path class="an-tick" d="M74 152l18 18 36-38" stroke="'+GOLD+'" stroke-width="7"/>';
   }
   function doneR(){
-    return svg('<rect x="50" y="130" width="100" height="70" rx="6" fill="#fff" stroke="#2563eb" stroke-width="3" class="an-bob"/><path d="M50 134l50 36 50-36" fill="none" stroke="#2563eb" stroke-width="3"/>'+
-      '<path class="an-twinkle" d="M40 90l4 10 10 4-10 4-4 10-4-10-10-4 10-4z" fill="#f59e0b"/><path class="an-twinkle d2" d="M160 80l3 8 8 3-8 3-3 8-3-8-8-3 8-3z" fill="#f59e0b"/>');
+    return '<g class="an-bob"><rect x="50" y="130" width="100" height="70" rx="6" fill="#fff"/><path d="M50 134l50 36 50-36"/></g>'+
+      '<path class="an-twinkle" d="M40 90l4 10 10 4-10 4-4 10-4-10-10-4 10-4z" stroke="'+GOLD+'"/><path class="an-twinkle d2" d="M160 80l3 8 8 3-8 3-3 8-3-8-8-3 8-3z" stroke="'+GOLD+'"/>';
+  }
+
+  /* ---------- வானம் & மிதக்கும் பொருட்கள் (மேல் இடத்தை நிரப்ப) ---------- */
+  var ICON={
+    '4A':'<rect x="-13" y="-16" width="26" height="32" rx="2" fill="#fff"/><path d="M-8 -9h16M-8 -3h16M-8 3h16M-8 9h9" stroke-width="1.5"/>',
+    '4B':'<rect x="-14" y="-11" width="28" height="22" rx="2" fill="#fff"/><path d="M0 -11V11M-9 -4h5M5 -4h5" stroke-width="1.5"/>',
+    '4C':'<path d="M3 -18L-9 2h9l-3 16L11 -4H2z" fill="#fff" stroke="'+GOLD+'"/>',
+    '4D':'<path d="M0 18C-14 4-14-14 0-14S14 4 0 18z" fill="#fff"/><circle cx="0" cy="-5" r="4"/>',
+    '4E':'<rect x="-15" y="-10" width="30" height="20" rx="2" fill="#fff"/><path d="M-15 -10l15 11 15-11"/>',
+    '4F':'<path d="M-10 8C-10 -8 4 -14 12 -14 12 -2 6 10 -10 8zM-10 8L4 -6" fill="#fff" stroke="'+GOLD+'"/>',
+    '4G':'<path d="M0 -14l4 10 10 4-10 4-4 10-4-10-10-4 10-4z" fill="#fff" stroke="'+GOLD+'"/>'
+  };
+  function fl(k,x,y,d){return '<g transform="translate('+x+','+y+')"><g class="an-float" style="animation-delay:'+d+'s">'+ICON[k]+'</g></g>';}
+  function sun(x,y){
+    var r='';for(var i=0;i<10;i++){var a=i*Math.PI/5;r+='M'+(x+17*Math.cos(a))+' '+(y+17*Math.sin(a))+'L'+(x+23*Math.cos(a))+' '+(y+23*Math.sin(a));}
+    return '<circle cx="'+x+'" cy="'+y+'" r="12" stroke="'+GOLD+'"/><g class="an-spin an-spin-s"><path d="'+r+'" stroke="'+GOLD+'"/></g>';
+  }
+  function cloud(x,y,s,d){
+    return '<g transform="translate('+x+','+y+') scale('+s+')"><g class="an-drift" style="animation-delay:'+d+'s"><path d="M14 26a11 11 0 0 1-2-21a15 15 0 0 1 28-3a12 12 0 0 1 17 7a10 10 0 0 1-1 17z" opacity=".75"/></g></g>';
+  }
+  function bird(x,y){
+    return '<g transform="translate('+x+','+y+')"><g class="an-drift"><g class="an-flap"><path d="M0 0q6-8 12 0q6-8 12 0"/></g></g></g>';
+  }
+  function sky(side,top,kind){
+    var lo=16,hi=top-36,rng=hi-lo; if(rng<90) return '';
+    var n=rng>300?7:(rng>170?5:3), L=side==='L', s='';
+    function Y(i){return lo+(n===1?0:i/(n-1))*rng;}
+    var plan=[
+      function(y){return sun(L?44:156,y+12);},
+      function(y){return cloud(L?110:26,y,1,0);},
+      function(y){return fl(kind,L?60:140,y,0);},
+      function(y){return bird(L?46:120,y);},
+      function(y){return cloud(L?30:120,y,.85,-6);},
+      function(y){return fl(kind,L?140:62,y,-1.6);},
+      function(y){return bird(L?120:40,y);}
+    ];
+    var pick=n===7?[0,1,2,3,4,5,6]:(n===5?[0,1,2,3,5]:[0,2,5]);
+    for(var i=0;i<n;i++){s+=plan[pick[i]](Y(i));}
+    return s;
   }
 
   var SCENES={
-    '4A':[function(){return news('#2563eb',false);},function(){return news('#059669',true);}],
+    '4A':[function(){return news(0);},function(){return news(1);}],
     '4B':[stack,sweep],
     '4C':[power,rent],
     '4D':[bus,van],
     '4E':[postman,register],
-    '4F':[function(){return bush('#ea580c',false);},function(){return bush('#0ea5e9',true);}],
+    '4F':[function(){return bush(0);},function(){return bush(1);}],
     '4G':[doneL,doneR]
   };
   var ORDER=['4A','4B','4C','4D','4E','4F','4G'];
+
+  function build(panel,side,key){
+    var w=panel.clientWidth||300,h=panel.clientHeight||700;
+    var H=Math.round(Math.min(1300,Math.max(340,200*h/w)));
+    var off=H-242, core=SCENES[key][side==='L'?0:1]();
+    return '<svg viewBox="0 0 200 '+H+'" preserveAspectRatio="xMidYMax meet" xmlns="http://www.w3.org/2000/svg" '+
+      'fill="none" stroke="'+INK+'" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="an-fade">'+
+      sky(side,off+34,key)+
+      '<g transform="translate(0,'+off+')"><path d="M0 236H200" opacity=".5"/>'+core+'</g></svg>';
+  }
 
   var L=document.createElement('div'),R=document.createElement('div');
   L.id='anSideL';R.id='anSideR';L.className=R.className='an-side';
   L.setAttribute('aria-hidden','true');R.setAttribute('aria-hidden','true');
   document.body.appendChild(L);document.body.appendChild(R);
 
-  var cur=null,timer=null;
+  var cur=null,timer=null,rz=null;
   function shown(el){return !!el && el.offsetParent!==null;}
   function activeKey(){
     if(!shown(document.getElementById('stage4'))) return null;
@@ -5127,24 +5155,24 @@ window.addEventListener('load', function () {
     }
     return null;
   }
+  function paint(){
+    if(cur){L.innerHTML=build(L,'L',cur);R.innerHTML=build(R,'R',cur);L.classList.add('on');R.classList.add('on');}
+    else{L.innerHTML='';R.innerHTML='';}
+  }
   function update(){
     var k=activeKey();
     if(k===cur) return;
     cur=k;
     L.classList.remove('on');R.classList.remove('on');
     clearTimeout(timer);
-    timer=setTimeout(function(){
-      if(cur){
-        L.innerHTML=SCENES[cur][0]();R.innerHTML=SCENES[cur][1]();
-        L.classList.add('on');R.classList.add('on');
-      }else{L.innerHTML='';R.innerHTML='';}
-    },cur?420:0);
+    timer=setTimeout(paint,cur?420:0);
   }
   function init(){
     var mo=new MutationObserver(update);
     document.querySelectorAll('.stage,.sub-stage').forEach(function(el){
       mo.observe(el,{attributes:true,attributeFilter:['style','class']});
     });
+    window.addEventListener('resize',function(){clearTimeout(rz);rz=setTimeout(function(){if(cur)paint();},250);});
     update();
     setInterval(update,2000); /* பாதுகாப்பிற்காக */
   }
