@@ -1125,6 +1125,8 @@ def getClaimForEdit(claimId):
     extras = [{"key": k, "label": lab, "value": jnum(row[col])} for k, (col, lab) in ADMIN_HEADS.items()]
     return {"success": True, "id": claimId, "library": row["library_name"], "month": row["month_year"],
             "approved": bool(row["approved"]), "fields": fields, "extras": extras,
+            "wages": {a: jnum(row[snake(a)]) for _d, a, _r in WAGE_MAP},
+            "allPapers": [{"slot": s, "name": n or ("நாளிதழ் " + str(s))} for s, n in sorted(names.items())],
             "papers": [{"slot": p["slot"], "name": names.get(p["slot"]) or ("நாளிதழ் " + str(p["slot"])),
                         "amount": jnum(p["amount"])} for p in paps]}
 
@@ -1156,6 +1158,11 @@ def adminSaveClaim(claimId, data, papers, extra=None):
     def f(conn):
         with conn.cursor() as cur:
             res = upsert_claim(cur, head, data, pap)
+            # நாள் மாறாத தினக்கூலிக்கு பதிவின் போது சேமித்த தொகையே (விகிதம் பின்னர் மாறியிருந்தாலும்)
+            for days_key, amt_key, _r in WAGE_MAP:
+                old_amt = row[snake(amt_key)]
+                if old_amt and to_num(data.get(days_key)) == to_num(row[snake(days_key)]):
+                    cur.execute(f"UPDATE claims SET {snake(amt_key)} = %s WHERE id = %s", (old_amt, claimId))
             for k, (col, _lab) in ADMIN_HEADS.items():
                 if k in extra:
                     cur.execute(f"UPDATE claims SET {col} = %s WHERE id = %s", (to_num(extra[k]), claimId))

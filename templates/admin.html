@@ -1499,76 +1499,97 @@ $('#apSearch').addEventListener('input', apRender);
 $('#apFilter').addEventListener('change', apRender);
 
 /* ---- திருத்து சாளரம் ---- */
-/* விவரம்/தலைப்பு இடப்புறம், தொகை வலப்புறம் — ஒரே வரிசையில் */
-const CLM_ORDER = [
-  [['partnerNameTamil'],'partnerDays'], [['staffNameTamil'],'staffDays'], [['partTimeStaffName'],'partTimeStaffDays'],
-  [[],'electricityBill'], [['rentOwnerName'],'rentAmount'], [[],'phoneWifiAmount'], [[],'waterTax'], [[],'photocopyAmount'],
-  [['busPurpose','busDate'],'busAmount'], [['travelPurpose','travelDate'],'travelAmount'], [[],'postalAmount'],
-  [['registerItem'],'registerAmount'], [['stationeryItem'],'stationeryAmount'], [['electricalItem'],'electricalAmount'],
-  [['consumerItem'],'consumerAmount'], [['otherExpense1Desc'],'otherExpense1Amount'], [['otherExpense2Desc'],'otherExpense2Amount'],
-  [[],'dailyGuardAmount']
+/* பதிவு செய்த இனங்கள் மட்டும்: இடப்புறம் தலைப்பு, வலப்புறம் தொகை. தினக்கூலிக்கு நாள் மட்டும் திருத்தம். */
+const CLM_WAGES = [
+  ['partnerDays', 'partnerAmount', 'partner', 'கூட்டுநர் கூலி'],
+  ['staffDays', 'staffAmount', 'staff', 'நூலகப் பணியாளர் கூலி'],
+  ['partTimeStaffDays', 'partTimeAmount', 'partTime', 'பகுதி நேரப் பணியாளர் கூலி']
 ];
-function clmRows(fields, inp){
-  const by = {}; fields.forEach(f => { by[f.key] = f; });
-  const used = new Set(); let html = '<div class="clm-head"><span>விவரம் / தலைப்பு</span><span>தொகை</span></div>';
-  const field = f => '<div><label>' + esc(f.label) + '</label><input ' + (f.num ? 'type="number" min="0" step="1"' : 'type="text"') + ' data-k="' + f.key + '" value="' + esc(f.value) + '"></div>';
-  const amt = f => '<div class="clm-r"><input type="number" min="0" step="1" data-k="' + f.key + '" value="' + esc(f.value) + '" aria-label="' + esc(f.label) + '"></div>';
-  CLM_ORDER.forEach(([descs, ak]) => {
-    const a = by[ak]; if (!a) return;
-    const ds = descs.map(k => by[k]).filter(Boolean);
-    used.add(ak); ds.forEach(d => used.add(d.key));
-    html += '<div class="clm-row"><div class="clm-l">' +
-      (ds.length ? ds.map(field).join('') : '<span class="clm-t">' + esc(a.label) + '</span>') + '</div>' + amt(a) + '</div>';
+const CLM_AMOUNTS = ['electricityBill','rentAmount','phoneWifiAmount','waterTax','photocopyAmount','busAmount','travelAmount',
+  'postalAmount','registerAmount','stationeryAmount','electricalAmount','consumerAmount','otherExpense1Amount','otherExpense2Amount','dailyGuardAmount'];
+const CLM_DESC = {otherExpense1Amount: 'otherExpense1Desc', otherExpense2Amount: 'otherExpense2Desc'};
+let clmCur = null, clmItems = [];
+const clmNum = 'type="number" min="0" step="any"';
+
+function clmBuildItems(j, rates){
+  const val = {}, label = {};
+  j.fields.forEach(f => { val[f.key] = f.value; label[f.key] = f.label; });
+  const items = [];
+  (j.allPapers || []).forEach(p => {
+    const old = j.papers.find(x => x.slot === p.slot), v = old ? old.amount : 0;
+    items.push({id: 'p' + p.slot, group: 'p', attr: 'data-p="' + p.slot + '"', label: '📰 ' + p.name, value: v, shown: v > 0});
   });
-  fields.filter(f => !used.has(f.key)).forEach(f => {
-    html += f.num
-      ? '<div class="clm-row"><div class="clm-l"><span class="clm-t">' + esc(f.label) + '</span></div>' + amt(f) + '</div>'
-      : '<div class="clm-row"><div class="clm-l">' + field(f) + '</div><div class="clm-r"></div></div>';
+  CLM_WAGES.forEach(([dk, ak, rk, lab]) => {
+    const days = Number(val[dk]) || 0, amt = Number(j.wages[ak]) || 0;
+    items.push({id: dk, group: 'w', attr: 'data-k="' + dk + '"', label: lab, value: days, shown: days > 0 || amt > 0,
+                origDays: days, origAmt: amt, rate: Number(rates[rk]) || 0});
   });
-  return html;
+  CLM_AMOUNTS.forEach(k => {
+    const v = Number(val[k]) || 0;
+    items.push({id: k, group: 'e', attr: 'data-k="' + k + '"', label: label[k] || k, value: v, shown: v > 0, desc: CLM_DESC[k]});
+  });
+  (j.extras || []).forEach(x => items.push({id: x.key, group: 'x', attr: 'data-x="' + x.key + '"', label: x.label, value: x.value, shown: x.value > 0}));
+  return items;
 }
-let clmCur = null;
+function clmWageAmount(it, days){
+  if (days === it.origDays && it.origAmt > 0) return it.origAmt;   // நாள் மாறாவிட்டால் பதிவான தொகையே
+  return days > 0 ? days * it.rate : 0;
+}
+function clmRowHtml(it){
+  let left = '<span class="clm-t">' + esc(it.label) + '</span>';
+  if (it.added && it.desc)
+    left = '<div><label>' + esc(it.label) + ' — விவரம் *</label><input type="text" data-k="' + it.desc + '"></div>';
+  let right = '<input ' + clmNum + ' ' + it.attr + ' value="' + esc(it.value) + '" aria-label="' + esc(it.label) + '">';
+  if (it.group === 'w'){
+    left += '<div class="small">ஒரு நாள் ₹' + it.rate + ' · தொகை <b data-wamt="' + it.id + '">₹' + clmWageAmount(it, Number(it.value)) + '</b></div>';
+    left = '<div>' + left + '</div>';
+    right = '<label>பணிநாட்கள்</label>' + right;
+  }
+  return '<div class="clm-row" data-row="' + it.id + '"><div class="clm-l">' + left + '</div><div class="clm-r">' + right + '</div></div>';
+}
+function clmAddOptions(){
+  return clmItems.filter(it => !it.shown).map(it => '<option value="' + it.id + '">' + esc(it.label) + '</option>').join('');
+}
 async function clmOpen(id){
   try{
-    const j = await rpc('getClaimForEdit', [id]);
+    const [j, rates] = await Promise.all([rpc('getClaimForEdit', [id]), rpc('getWageRates', [])]);
     if (!j.success) throw new Error(j.message || 'பிழை');
     clmCur = j;
+    clmItems = clmBuildItems(j, rates);
     $('#clmTitle').textContent = '✏️ ' + j.library + ' — ' + j.month;
-    const inp = f => '<div><label>' + esc(f.label) + '</label><input ' + (f.num ? 'type="number" min="0" step="1"' : 'type="text"') +
-      ' data-k="' + f.key + '" value="' + esc(f.value) + '"></div>';
     $('#clmBody').innerHTML =
-      (j.papers.length ? '<h4>📰 நாளிதழ்கள் (₹)</h4>' + j.papers.map(p => '<div><label>' + esc(p.name) + '</label><input type="number" min="0" step="0.01" data-p="' + p.slot + '" value="' + p.amount + '"></div>').join('') : '') +
-      '<h4>தினக்கூலி · செலவினங்கள்</h4>' + clmRows(j.fields, inp) +
-      '<h4>🔒 Admin மட்டும் நிரப்பும் தலைப்புகள்</h4><div id="clmExtraBox" style="grid-column:1/-1"></div>';
-    clmRenderExtras(j);
+      '<div class="clm-head"><span>தலைப்பு</span><span>தொகை (₹) / நாள்</span></div>' +
+      '<div id="clmList" style="grid-column:1/-1">' + clmItems.filter(it => it.shown).map(clmRowHtml).join('') + '</div>' +
+      (j.approved ? '' : '<div id="clmAddBox" style="grid-column:1/-1;margin-top:8px"><select id="clmNewHead" style="width:auto;max-width:100%">' +
+        clmAddOptions() + '</select> <button type="button" class="btn" id="clmAddHead">➕ புதிதாகச் சேர்</button></div>');
+    const add = $('#clmAddHead');
+    if (add) add.addEventListener('click', () => {
+      const it = clmItems.find(x => x.id === $('#clmNewHead').value); if (!it) return;
+      it.shown = it.added = true;
+      $('#clmList').insertAdjacentHTML('beforeend', clmRowHtml(it));
+      $('#clmNewHead').innerHTML = clmAddOptions();
+      if (!$('#clmNewHead').options.length) $('#clmAddBox').style.display = 'none';
+      $('#clmList').lastElementChild.querySelector('input').focus();
+    });
     $('#clmSave').disabled = !!j.approved;
     $('#clmErr').innerHTML = j.approved ? '<div class="msg warn">இது அனுமதிக்கப்பட்ட பதிவு — மாற்ற இயலாது. திருத்த வேண்டுமெனில் முதலில் \'↩ ரத்து\' மூலம் அனுமதியை நீக்கவும்.</div>' : '';
     $('#clmOverlay').style.display = 'flex';
   }catch(e){ note($('#apMsg'), 'bad', e.message); }
 }
-/* Admin மட்டும் நிரப்பும் தலைப்புகள்: மதிப்பு உள்ளவை காட்டப்படும்; மற்றவை '➕ புதிய தலைப்பு சேர்' மூலம் சேர்க்கலாம் */
-function clmRenderExtras(j){
-  const shown = (clmCur.extras || []).filter(x => clmCur['_show_' + x.key] || x.value > 0);
-  const hidden = (clmCur.extras || []).filter(x => !shown.includes(x));
-  $('#clmExtraBox').innerHTML =
-    shown.map(x => '<div><label>' + esc(x.label) + '</label><input type="number" min="0" step="0.01" data-x="' + x.key + '" value="' + x.value + '"></div>').join('') +
-    (hidden.length && !j.approved
-      ? '<div style="margin-top:8px"><select id="clmNewHead" style="width:auto">' + hidden.map(x => '<option value="' + x.key + '">' + esc(x.label) + '</option>').join('') + '</select> ' +
-        '<button type="button" class="btn" id="clmAddHead">➕ புதிய தலைப்பு சேர்</button></div>' : '');
-  const b = $('#clmAddHead');
-  if (b) b.addEventListener('click', () => { clmSyncExtras(); clmCur['_show_' + $('#clmNewHead').value] = true; clmRenderExtras(j); });
-}
-function clmSyncExtras(){   // பெட்டிகளில் உள்ளிட்ட மதிப்புகளை மீண்டும் வரையும் முன் நினைவில் வைக்க
-  document.querySelectorAll('#clmExtraBox [data-x]').forEach(e => {
-    const x = clmCur.extras.find(y => y.key === e.dataset.x); if (x) x.value = Number(e.value) || 0; x && (clmCur['_show_' + x.key] = true);
-  });
-}
+$('#clmBody').addEventListener('input', e => {
+  const it = clmItems.find(x => x.group === 'w' && x.id === e.target.dataset.k);
+  if (it) $('#clmBody [data-wamt="' + it.id + '"]').textContent = '₹' + clmWageAmount(it, Number(e.target.value) || 0);
+});
 $('#clmCancel').addEventListener('click', () => { $('#clmOverlay').style.display = 'none'; });
 $('#clmSave').addEventListener('click', async () => {
   const data = {}, papers = {}, extra = {};
+  // காட்டப்படாத விவரங்கள் (பெயர், காரணம், நாள்…) அழியாமல் இருக்க முதலில் அனைத்தையும் எடுத்துக்கொள்ளுதல்
+  clmCur.fields.forEach(f => { data[f.key] = f.value; });
   document.querySelectorAll('#clmBody [data-x]').forEach(e => { extra[e.dataset.x] = e.value; });
   document.querySelectorAll('#clmBody [data-k]').forEach(e => { data[e.dataset.k] = e.value; });
   document.querySelectorAll('#clmBody [data-p]').forEach(e => { papers[e.dataset.p] = e.value; });
+  const noDesc = clmItems.find(it => it.added && it.desc && Number(data[it.id]) > 0 && !String(data[it.desc] || '').trim());
+  if (noDesc){ $('#clmErr').innerHTML = '<div class="msg bad">' + esc(noDesc.label) + ' — விவரம் உள்ளிடவும்.</div>'; return; }
   const b = $('#clmSave'); b.disabled = true;
   try{
     const j = await rpc('adminSaveClaim', [clmCur.id, data, papers, extra]);
