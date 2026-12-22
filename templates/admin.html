@@ -202,7 +202,7 @@ nav.side .sub.l2 a{padding-left:34px}
 #v-holidays .panel,
 #v-rptlib .panel,
 #v-rptpay .panel,
-#v-rptyear .panel,
+#v-rptyear .panel,#v-rpthead .panel,
 #v-rptpaper .panel,
 #v-rptvpay .panel,
 #v-rptrent .panel{background:#fff;border:0;border-radius:12px;box-shadow:0 2px 12px #0001;margin:14px 0}
@@ -216,7 +216,7 @@ nav.side .sub.l2 a{padding-left:34px}
 #v-holidays .panel>h3,
 #v-rptlib .panel>h3,
 #v-rptpay .panel>h3,
-#v-rptyear .panel>h3,
+#v-rptyear .panel>h3,#v-rpthead .panel>h3,
 #v-rptpaper .panel>h3,
 #v-rptvpay .panel>h3,
 #v-rptrent .panel>h3{background:none;border:0;padding:20px 20px 0;font-size:20px;font-weight:700;color:#17243a}
@@ -230,7 +230,7 @@ nav.side .sub.l2 a{padding-left:34px}
 #v-holidays .panel .bd,
 #v-rptlib .panel .bd,
 #v-rptpay .panel .bd,
-#v-rptyear .panel .bd,
+#v-rptyear .panel .bd,#v-rpthead .panel .bd,
 #v-rptpaper .panel .bd,
 #v-rptvpay .panel .bd,
 #v-rptrent .panel .bd{padding:20px}
@@ -244,7 +244,7 @@ nav.side .sub.l2 a{padding-left:34px}
 #v-holidays >.toolbar,
 #v-rptlib >.toolbar,
 #v-rptpay >.toolbar,
-#v-rptyear >.toolbar,
+#v-rptyear >.toolbar,#v-rpthead >.toolbar,
 #v-rptpaper >.toolbar,
 #v-rptvpay >.toolbar,
 #v-rptrent >.toolbar{background:#fff;border-radius:12px;box-shadow:0 2px 12px #0001;padding:14px 20px;margin:14px 0}
@@ -258,7 +258,7 @@ nav.side .sub.l2 a{padding-left:34px}
 #v-holidays .btn:not(.alt):not(.go):not(.bad),
 #v-rptlib .btn:not(.alt):not(.go):not(.bad),
 #v-rptpay .btn:not(.alt):not(.go):not(.bad),
-#v-rptyear .btn:not(.alt):not(.go):not(.bad),
+#v-rptyear .btn:not(.alt):not(.go):not(.bad),#v-rpthead .btn:not(.alt):not(.go):not(.bad),
 #v-rptpaper .btn:not(.alt):not(.go):not(.bad),
 #v-rptvpay .btn:not(.alt):not(.go):not(.bad),
 #v-rptrent .btn:not(.alt):not(.go):not(.bad){background:#174a78;border-color:#174a78;border-radius:6px}
@@ -272,7 +272,7 @@ nav.side .sub.l2 a{padding-left:34px}
 #v-holidays .btn.alt,
 #v-rptlib .btn.alt,
 #v-rptpay .btn.alt,
-#v-rptyear .btn.alt,
+#v-rptyear .btn.alt,#v-rpthead .btn.alt,
 #v-rptpaper .btn.alt,
 #v-rptvpay .btn.alt,
 #v-rptrent .btn.alt{background:#fff;color:#174a78;border:1px solid #174a78;border-radius:6px}
@@ -286,7 +286,7 @@ nav.side .sub.l2 a{padding-left:34px}
 #v-holidays .btn.go,
 #v-rptlib .btn.go,
 #v-rptpay .btn.go,
-#v-rptyear .btn.go,
+#v-rptyear .btn.go,#v-rpthead .btn.go,
 #v-rptpaper .btn.go,
 #v-rptvpay .btn.go,
 #v-rptrent .btn.go{border-radius:6px}
@@ -300,7 +300,7 @@ nav.side .sub.l2 a{padding-left:34px}
 #v-holidays .btn.bad,
 #v-rptlib .btn.bad,
 #v-rptpay .btn.bad,
-#v-rptyear .btn.bad,
+#v-rptyear .btn.bad,#v-rpthead .btn.bad,
 #v-rptpaper .btn.bad,
 #v-rptvpay .btn.bad,
 #v-rptrent .btn.bad{border-radius:6px}
@@ -364,12 +364,12 @@ nav.side .sub.l2 a{padding-left:34px}
 #v-rptpay input[type=date],
 #v-rptpay input[type=search],
 #v-rptpay select,
-#v-rptyear input[type=text],
-#v-rptyear input[type=number],
-#v-rptyear input[type=month],
-#v-rptyear input[type=date],
-#v-rptyear input[type=search],
-#v-rptyear select,
+#v-rptyear input[type=text],#v-rpthead input[type=text],
+#v-rptyear input[type=number],#v-rpthead input[type=number],
+#v-rptyear input[type=month],#v-rpthead input[type=month],
+#v-rptyear input[type=date],#v-rpthead input[type=date],
+#v-rptyear input[type=search],#v-rpthead input[type=search],
+#v-rptyear select,#v-rpthead select,
 #v-rptpaper input[type=text],
 #v-rptpaper input[type=number],
 #v-rptpaper input[type=month],
@@ -408,8 +408,8 @@ nav.side .sub.l2 a{padding-left:34px}
 #v-rptlib td,
 #v-rptpay th,
 #v-rptpay td,
-#v-rptyear th,
-#v-rptyear td,
+#v-rptyear th,#v-rpthead th,
+#v-rptyear td,#v-rpthead td,
 #v-rptpaper th,
 #v-rptpaper td,
 #v-rptvpay th,
@@ -426,7 +426,7 @@ nav.side .sub.l2 a{padding-left:34px}
 #v-holidays th,
 #v-rptlib th,
 #v-rptpay th,
-#v-rptyear th,
+#v-rptyear th,#v-rpthead th,
 #v-rptpaper th,
 #v-rptvpay th,
 #v-rptrent th{background:#f4f6fa;color:#17243a}
@@ -454,8 +454,8 @@ img{max-width:100%}
   main{padding:12px 10px 26px}
   main h2.pt{font-size:20px}
   .stat .v{font-size:26px}
-  .panel>h3,#v-wages .panel>h3,#v-cleaner .panel>h3,#v-status .panel>h3,#v-approval .panel>h3,#v-latepermission .panel>h3,#v-newspapers .panel>h3,#v-newsmap .panel>h3,#v-holidays .panel>h3,#v-rptlib .panel>h3,#v-rptpay .panel>h3,#v-rptyear .panel>h3,#v-rptpaper .panel>h3,#v-rptvpay .panel>h3,#v-rptrent .panel>h3{padding-left:14px;padding-right:14px;font-size:17px}
-  .panel .bd,#v-wages .panel .bd,#v-cleaner .panel .bd,#v-status .panel .bd,#v-approval .panel .bd,#v-latepermission .panel .bd,#v-newspapers .panel .bd,#v-newsmap .panel .bd,#v-holidays .panel .bd,#v-rptlib .panel .bd,#v-rptpay .panel .bd,#v-rptyear .panel .bd,#v-rptpaper .panel .bd,#v-rptvpay .panel .bd,#v-rptrent .panel .bd{padding:12px}
+  .panel>h3,#v-wages .panel>h3,#v-cleaner .panel>h3,#v-status .panel>h3,#v-approval .panel>h3,#v-latepermission .panel>h3,#v-newspapers .panel>h3,#v-newsmap .panel>h3,#v-holidays .panel>h3,#v-rptlib .panel>h3,#v-rptpay .panel>h3,#v-rptyear .panel>h3,#v-rpthead .panel>h3,#v-rptpaper .panel>h3,#v-rptvpay .panel>h3,#v-rptrent .panel>h3{padding-left:14px;padding-right:14px;font-size:17px}
+  .panel .bd,#v-wages .panel .bd,#v-cleaner .panel .bd,#v-status .panel .bd,#v-approval .panel .bd,#v-latepermission .panel .bd,#v-newspapers .panel .bd,#v-newsmap .panel .bd,#v-holidays .panel .bd,#v-rptlib .panel .bd,#v-rptpay .panel .bd,#v-rptyear .panel .bd,#v-rpthead .panel .bd,#v-rptpaper .panel .bd,#v-rptvpay .panel .bd,#v-rptrent .panel .bd{padding:12px}
   .btn{min-height:44px;padding:9px 14px}
   .btn.sm{min-height:38px}
   .row>.btn,.toolbar>.btn{flex:1 1 auto}
@@ -561,6 +561,7 @@ img{max-width:100%}
   <a href="#rptpaper" data-v="rptpaper"><span class="n">16</span><span>நூலகங்கள்வாரியாக நாளிதழ் செலவினம்<small>நூலகம் · vendor · தொகை</small></span></a>
   <a href="#rptvpay" data-v="rptvpay"><span class="n">17</span><span>நாளிதழ் Vendor-க்குத் தொகை செலுத்துதல்<small>vendor வாரியாக</small></span></a>
   <a href="#rptrent" data-v="rptrent"><span class="n">18</span><span>வாடகை செலுத்துதல்<small>நூலகம் · vendor · தொகை</small></span></a>
+  <a href="#rpthead" data-v="rpthead"><span class="n">19</span><span>தலைப்பு வாரி அறிக்கை<small>மாதம் / நிதியாண்டு</small></span></a>
   </div>
   </div>
 </nav>
@@ -605,6 +606,7 @@ img{max-width:100%}
         <tr><td>16</td><td><a href="#rptpaper">நூலகங்கள்வாரியாக நாளிதழ் செலவினம்</a></td><td><span class="tag ok">பயன்பாட்டில்</span></td></tr>
         <tr><td>17</td><td><a href="#rptvpay">நாளிதழ் Vendor-க்குத் தொகை செலுத்துதல்</a></td><td><span class="tag ok">பயன்பாட்டில்</span></td></tr>
         <tr><td>18</td><td><a href="#rptrent">வாடகை செலுத்துதல்</a></td><td><span class="tag ok">பயன்பாட்டில்</span></td></tr>
+        <tr><td>19</td><td><a href="#rpthead">தலைப்பு வாரி அறிக்கை</a></td><td><span class="tag ok">பயன்பாட்டில்</span></td></tr>
       </tbody>
     </table>
   </div></div>
@@ -1289,6 +1291,25 @@ a.vd-lib{cursor:pointer;font-weight:600}
   </div></div>
 </section>
 
+<section class="view" id="v-rpthead">
+  <p class="crumb">நிர்வாகம் › அறிக்கைகள் › தலைப்பு வாரி அறிக்கை</p>
+  <h2 class="pt">19. தலைப்பு வாரி அறிக்கை</h2>
+  <p class="lead">மாதாந்திரம் அல்லது நிதியாண்டு, பின்னர் தலைப்பைத் தேர்ந்தெடுக்கவும். அனுமதிக்கப்பட்ட பதிவுகளில் தொகை உள்ள நூலகங்கள் மட்டும் வரும்.</p>
+  <div class="panel"><div class="bd">
+    <div class="toolbar">
+      <select id="rh_mode" style="width:auto" aria-label="காலம்"><option value="month">மாதாந்திரம்</option><option value="year">வருடம் (நிதியாண்டு)</option></select>
+      <input type="month" id="rh_month" style="width:auto" aria-label="மாதம்">
+      <select id="rh_fy" style="width:auto;display:none" aria-label="நிதியாண்டு"></select>
+      <select id="rh_head" style="width:auto" aria-label="தலைப்பு"></select>
+      <button class="btn go sm" id="rh_go" type="button">அறிக்கையைக் காட்டு</button>
+      <button class="btn alt sm rh-dl" type="button" id="rh_pdf" style="display:none">📄 PDF பதிவிறக்கம்</button>
+      <button class="btn alt sm rh-dl" type="button" id="rh_xls" style="display:none">📊 Excel பதிவிறக்கம்</button>
+    </div>
+    <div id="rh_msg"></div>
+    <div id="rh_out"></div>
+  </div></div>
+</section>
+
 <section class="view" id="v-rptpaper">
   <p class="crumb">நிர்வாகம் › அறிக்கைகள் › நூலகங்கள்வாரியாக நாளிதழ்கள் வாங்குதல் செலவினம்</p>
   <h2 class="pt">16. நூலகங்கள்வாரியாக நாளிதழ்கள் வாங்குதல் செலவினம்</h2>
@@ -1515,10 +1536,6 @@ function clmBuildItems(j, rates){
   const val = {}, label = {};
   j.fields.forEach(f => { val[f.key] = f.value; label[f.key] = f.label; });
   const items = [];
-  (j.allPapers || []).forEach(p => {
-    const old = j.papers.find(x => x.slot === p.slot), v = old ? old.amount : 0;
-    items.push({id: 'p' + p.slot, group: 'p', attr: 'data-p="' + p.slot + '"', label: '📰 ' + p.name, value: v, shown: v > 0});
-  });
   CLM_WAGES.forEach(([dk, ak, rk, lab]) => {
     const days = Number(val[dk]) || 0, amt = Number(j.wages[ak]) || 0;
     items.push({id: dk, group: 'w', attr: 'data-k="' + dk + '"', label: lab, value: days, shown: days > 0 || amt > 0,
@@ -1528,7 +1545,7 @@ function clmBuildItems(j, rates){
     const v = Number(val[k]) || 0;
     items.push({id: k, group: 'e', attr: 'data-k="' + k + '"', label: label[k] || k, value: v, shown: v > 0, desc: CLM_DESC[k]});
   });
-  (j.extras || []).forEach(x => items.push({id: x.key, group: 'x', attr: 'data-x="' + x.key + '"', label: x.label, value: x.value, shown: x.value > 0}));
+  (j.extras || []).filter(x => x.key !== 'newspaperTotalAmount').forEach(x => items.push({id: x.key, group: 'x', attr: 'data-x="' + x.key + '"', label: x.label, value: x.value, shown: x.value > 0}));
   return items;
 }
 function clmWageAmount(it, days){
@@ -1550,6 +1567,49 @@ function clmRowHtml(it){
 function clmAddOptions(){
   return clmItems.filter(it => !it.shown).map(it => '<option value="' + it.id + '">' + esc(it.label) + '</option>').join('');
 }
+/* நாளிதழ்: மொத்தத்தை மாற்றினால் எந்த நாளிதழ் எனக் கேட்டு, கூட்டுத்தொகை சரிபார்க்கப்படும் */
+let clmPaper = null;
+const clmR = v => Math.round(v * 100) / 100;
+function clmPaperHtml(j){
+  const amts = {}; j.papers.forEach(p => { amts[p.slot] = Number(p.amount) || 0; });
+  const x = (j.extras || []).find(e => e.key === 'newspaperTotalAmount');
+  const lump = x ? Number(x.value) || 0 : 0;
+  const sum = clmR(Object.values(amts).reduce((t, v) => t + v, 0));
+  const direct = sum === 0 && lump > 0;      // Excel-ல் மொத்தம் மட்டும் ஏற்றிய பதிவு
+  clmPaper = {amts, lump, total: clmR(sum + lump), direct};
+  return '<div class="clm-row"><div class="clm-l"><span class="clm-t">📰 நாளிதழ்கள் மொத்தம்</span></div><div class="clm-r">' +
+    '<input ' + clmNum + ' id="clmPaperTotal" ' + (direct ? 'data-x="newspaperTotalAmount" ' : '') + 'value="' + clmPaper.total + '" aria-label="நாளிதழ்கள் மொத்தம்"></div></div>' +
+    (direct ? '' : '<div id="clmPaperBox" style="display:none;background:#fff8e6;padding:6px 10px;border-radius:6px">' +
+      '<div style="margin:4px 0"><b>எந்த நாளிதழில் மாற்றம்?</b> <select id="clmPaperSel" style="width:auto;max-width:100%"><option value="">நாளிதழ் தேர்க…</option>' +
+      j.allPapers.map(p => '<option value="' + p.slot + '">' + esc(p.name) + ' (₹' + (amts[p.slot] || 0) + ')</option>').join('') +
+      '</select></div><div id="clmPaperRows"></div><div id="clmPaperSum"></div></div>');
+}
+function clmPaperDiff(){   // உள்ளிட்ட மொத்தம் − நாளிதழ்களின் கூட்டு
+  const amts = Object.assign({}, clmPaper.amts);
+  document.querySelectorAll('#clmBody [data-p]').forEach(e => { amts[e.dataset.p] = Number(e.value) || 0; });
+  const sum = clmR(Object.values(amts).reduce((t, v) => t + v, clmPaper.lump));
+  return {sum, diff: clmR((Number($('#clmPaperTotal').value) || 0) - sum)};
+}
+function clmPaperCheck(){
+  if (!clmPaper || clmPaper.direct) return;
+  const d = clmPaperDiff();
+  $('#clmPaperBox').style.display = d.diff || (Number($('#clmPaperTotal').value) || 0) !== clmPaper.total || $('#clmPaperRows').children.length ? '' : 'none';
+  $('#clmPaperSum').innerHTML = d.diff
+    ? '<div class="msg bad">நாளிதழ்களின் கூட்டு ₹' + d.sum + ' · வித்தியாசம் ₹' + d.diff + '</div>'
+    : '<div class="msg ok">✅ கூட்டு ₹' + d.sum + ' — மொத்தத்துடன் பொருந்துகிறது</div>';
+}
+function clmPaperPick(sel){
+  const slot = sel.value; if (!slot) return;
+  if (!$('#clmBody [data-p="' + slot + '"]')){
+    const name = clmCur.allPapers.find(p => String(p.slot) === slot).name;
+    $('#clmPaperRows').insertAdjacentHTML('beforeend', '<div class="clm-row"><div class="clm-l"><span class="clm-t">' + esc(name) + '</span></div><div class="clm-r">' +
+      '<input ' + clmNum + ' data-p="' + slot + '" value="' + (clmPaper.amts[slot] || 0) + '" aria-label="' + esc(name) + '"></div></div>');
+  }
+  $('#clmBody [data-p="' + slot + '"]').focus();
+  sel.value = ''; clmPaperCheck();
+}
+$('#clmBody').addEventListener('input', e => { if (e.target.id === 'clmPaperTotal' || e.target.dataset.p) clmPaperCheck(); });
+$('#clmBody').addEventListener('change', e => { if (e.target.id === 'clmPaperSel') clmPaperPick(e.target); });
 async function clmOpen(id){
   try{
     const [j, rates] = await Promise.all([rpc('getClaimForEdit', [id]), rpc('getWageRates', [])]);
@@ -1559,6 +1619,7 @@ async function clmOpen(id){
     $('#clmTitle').textContent = '✏️ ' + j.library + ' — ' + j.month;
     $('#clmBody').innerHTML =
       '<div class="clm-head"><span>தலைப்பு</span><span>தொகை (₹) / நாள்</span></div>' +
+      '<div style="grid-column:1/-1">' + clmPaperHtml(j) + '</div>' +
       '<div id="clmList" style="grid-column:1/-1">' + clmItems.filter(it => it.shown).map(clmRowHtml).join('') + '</div>' +
       (j.approved ? '' : '<div id="clmAddBox" style="grid-column:1/-1;margin-top:8px"><select id="clmNewHead" style="width:auto;max-width:100%">' +
         clmAddOptions() + '</select> <button type="button" class="btn" id="clmAddHead">➕ புதிதாகச் சேர்</button></div>');
@@ -1585,6 +1646,10 @@ $('#clmSave').addEventListener('click', async () => {
   const data = {}, papers = {}, extra = {};
   // காட்டப்படாத விவரங்கள் (பெயர், காரணம், நாள்…) அழியாமல் இருக்க முதலில் அனைத்தையும் எடுத்துக்கொள்ளுதல்
   clmCur.fields.forEach(f => { data[f.key] = f.value; });
+  clmCur.papers.forEach(p => { papers[p.slot] = p.amount; });
+  if (!clmPaper.direct && clmPaperDiff().diff){
+    clmPaperCheck(); $('#clmErr').innerHTML = '<div class="msg bad">நாளிதழ்களின் கூட்டு மொத்தத் தொகையுடன் பொருந்தவில்லை.</div>'; return;
+  }
   document.querySelectorAll('#clmBody [data-x]').forEach(e => { extra[e.dataset.x] = e.value; });
   document.querySelectorAll('#clmBody [data-k]').forEach(e => { data[e.dataset.k] = e.value; });
   document.querySelectorAll('#clmBody [data-p]').forEach(e => { papers[e.dataset.p] = e.value; });
@@ -1799,6 +1864,61 @@ function rptYearPdf(){
 $('#ry_go').addEventListener('click', rptYearRun);
 $('#ry_pdf').addEventListener('click', e => rptPdfBtn(e.currentTarget, $('#ry_msg'), rptYearPdf));
 $('#ry_xls').addEventListener('click', () => { const d = rptCache.year; if (d) location.href = '/admin/report/yearly.xlsx?fy=' + encodeURIComponent(d.fy); });
+
+/* ---- 19. தலைப்பு வாரி அறிக்கை ---- */
+let rptHeadData = null;
+function rptHeadReset(){ rptHeadData = null; $('#rh_out').innerHTML = ''; $('#rh_msg').innerHTML = ''; document.querySelectorAll('.rh-dl').forEach(b => b.style.display = 'none'); }
+async function rptHeadInit(){
+  if (!$('#rh_month').value) $('#rh_month').value = curMonthInput();
+  if (!$('#rh_fy').options.length){
+    const cur = rptFY(); let h = '';
+    for (let y = parseInt(cur, 10) + 1; y >= 2024; y--){ const v = y + '-' + String((y + 1) % 100).padStart(2, '0'); h += '<option' + (v === cur ? ' selected' : '') + '>' + v + '</option>'; }
+    $('#rh_fy').innerHTML = h;
+  }
+  if ($('#rh_head').options.length) return;
+  try{
+    const d = await rpc('getReportHeads', []);
+    $('#rh_head').innerHTML = '<option value="">தலைப்பு தேர்க…</option>' + d.heads.map(h => '<option value="' + h.key + '">' + esc(h.title) + '</option>').join('');
+  }catch(e){ note($('#rh_msg'), 'bad', e.message); }
+}
+function rptHeadTable(d){
+  const yr = d.mode === 'year';
+  const lead = ['வ.எண்.'].concat(yr ? [] : ['ஊதிய மையம்'], ['நூலகத்தின் பெயர்'], d.showDays ? ['பணிநாட்கள்'] : []);
+  const head = lead.concat(yr ? d.months.map(rptMonthLabel).concat(['மொத்தம்']) : ['தொகை (₹)']);
+  const body = d.rows.map(r => '<tr><td class="c">' + r.no + '</td>' + (yr ? '' : '<td>' + esc(r.payCenter) + '</td>') + '<td>' + esc(r.name) + '</td>' +
+    (d.showDays ? '<td class="r">' + (r.days || '–') + '</td>' : '') + r.vals.map(v => '<td class="r">' + rptCell(v) + '</td>').join('') +
+    (yr ? '<td class="r"><b>' + rptMoney(r.total) + '</b></td>' : '') + '</tr>').join('');
+  const foot = '<tr class="b"><td colspan="' + lead.length + '">மொத்தம்</td>' + d.totals.map(v => '<td class="r">' + rptMoney(v) + '</td>').join('') +
+    (yr ? '<td class="r">' + rptMoney(d.total) + '</td>' : '') + '</tr>';
+  return '<thead><tr>' + head.map(h => '<th>' + esc(h) + '</th>').join('') + '</tr></thead><tbody>' + body + foot + '</tbody>';
+}
+function rptHeadPeriod(d){ return d.mode === 'year' ? 'நிதியாண்டு ' + d.period : rptMonthLabel(d.period); }
+async function rptHeadRun(){
+  rptHeadReset();
+  const mode = $('#rh_mode').value, period = mode === 'year' ? $('#rh_fy').value : toMY($('#rh_month').value), head = $('#rh_head').value;
+  if (!head || !period){ note($('#rh_msg'), 'warn', 'காலம் மற்றும் தலைப்பைத் தேர்ந்தெடுக்கவும்.'); return; }
+  try{
+    const d = await rpc('getHeadReport', [mode, period, head]);
+    if (!d.success){ note($('#rh_msg'), 'bad', d.message); return; }
+    if (!d.rows.length){ note($('#rh_msg'), 'warn', 'இந்தக் காலத்தில் இந்தத் தலைப்பில் அனுமதிக்கப்பட்ட தொகை இல்லை.'); return; }
+    rptHeadData = d;
+    $('#rh_out').innerHTML = '<p><b>' + esc(d.title) + ' — ' + esc(rptHeadPeriod(d)) + '</b></p><div class="tw" style="max-height:none"><table style="font-size:13px">' + rptHeadTable(d) + '</table></div>';
+    document.querySelectorAll('.rh-dl').forEach(b => b.style.display = '');
+  }catch(e){ note($('#rh_msg'), 'bad', e.message); }
+}
+function rptHeadPdf(){
+  const d = rptHeadData; if (!d) return Promise.resolve();
+  const yr = d.mode === 'year';
+  const html = '<div class="h1" style="font-size:20px">திண்டுக்கல் மாவட்ட நூலக ஆணைக்குழு</div><div class="h2" style="font-size:16px">' + esc(d.title) + ' — செலவின அறிக்கை</div>' +
+    '<div class="h3" style="font-size:15px">' + esc(rptHeadPeriod(d)) + '</div><table style="font-size:' + (yr ? 11 : 13) + 'px">' + rptHeadTable(d) + '</table>';
+  return rptPdf(html, '', yr, yr ? 1500 : 794, 'Head_Report_' + rptFileName(d.title) + '_' + d.period.replace('/', '-') + '.pdf');
+}
+$('#rh_mode').addEventListener('change', () => { const y = $('#rh_mode').value === 'year'; $('#rh_month').style.display = y ? 'none' : ''; $('#rh_fy').style.display = y ? '' : 'none'; rptHeadReset(); });
+['#rh_month', '#rh_fy', '#rh_head'].forEach(q => $(q).addEventListener('change', rptHeadReset));
+$('#rh_go').addEventListener('click', rptHeadRun);
+$('#rh_pdf').addEventListener('click', e => rptPdfBtn(e.currentTarget, $('#rh_msg'), rptHeadPdf));
+$('#rh_xls').addEventListener('click', () => { const d = rptHeadData; if (d) location.href = '/admin/report/head.xlsx?mode=' + d.mode + '&period=' + encodeURIComponent(d.period) + '&head=' + d.head; });
+
 
 
 /* ===================== 12. Vendor விவரம் ===================== */
@@ -2195,6 +2315,7 @@ function route(){
   if (v === 'rptlib') rptLibInit();
   if (v === 'rptpay') rptPayInit();
   if (v === 'rptyear') rptYearInit();
+  if (v === 'rpthead') rptHeadInit();
   if (v === 'vendors') loadVendors();
   if (v === 'feerules') loadFeeRules();
   if (RV_BY_VIEW[v]) rvInit(RV_BY_VIEW[v]);

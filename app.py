@@ -107,6 +107,7 @@ ADMIN_ONLY = {"getHomeHighlights", "getApprovedExpenseStatement", "getInactiveLi
               "getLateRegistrationPermissions", "grantLateRegistrationPermission", "revokeLateRegistrationPermission",
               "getLateRegistrationLog", "grantVoucherPermission", "revokeVoucherPermission",
               "getLibrarianReport", "getPayCenterExpenseReport", "getYearlySummaryReport",
+              "getReportHeads", "getHeadReport",
               "getPaperVendorExpenseReport", "getPaperVendorPaymentReport", "getRentPaymentReport",
               "getLeaveMonth", "saveLeaveEntry", "deleteLeaveEntry",
               "getDirectPdfLibraries", "setDirectPdf"}
@@ -1849,6 +1850,52 @@ def getLibrarianReport(payCenter, monthYear):
             "total": jnum(grand), "inWords": amount_in_words(grand)}
 
 
+HEAD_DAYS = {"partner": "partner_days", "staff": "staff_days", "part_time": "part_time_staff_days"}
+
+
+@rpc
+def getReportHeads():
+    return {"success": True, "heads": [{"key": k, "title": t} for k, t in REPORT_COLS]}
+
+
+@rpc
+def getHeadReport(mode, period, head):
+    """அறிக்கை 19: ஒரு தலைப்பின் செலவினம் — மாதம் அல்லது நிதியாண்டு, நூலகம் வாரியாக."""
+    titles = dict(REPORT_COLS)
+    if head not in titles:
+        return {"success": False, "message": "தலைப்பைத் தேர்ந்தெடுக்கவும்."}
+    if mode == "year":
+        period, months = _fy_months(period)
+    else:
+        mode, period = "month", _valid_my(period)
+        if not period:
+            return {"success": False, "message": "மாதத்தைத் தேர்ந்தெடுக்கவும்."}
+        months = [period]
+    libs = {}
+    for r, parts, _total in _approved_claims(months):
+        if not parts[head]:
+            continue
+        x = libs.setdefault(r["library_name"], {"name": r["library_name"], "pc": r["pc"] or NO_PAYCENTER,
+                                                "type": (r["ltype"] or "").strip(), "id": r["lib_id"] or 0,
+                                                "days": Decimal(0), "vals": [Decimal(0)] * len(months)})
+        x["vals"][months.index(r["month_year"])] += parts[head]
+        if head in HEAD_DAYS:
+            x["days"] += Decimal(str(r[HEAD_DAYS[head]] or 0))
+    order = _paycenter_names()
+
+    def rank(x):
+        return (order.index(x["pc"]) if x["pc"] in order else len(order),
+                LIB_TYPE_ORDER.index(x["type"]) if x["type"] in LIB_TYPE_ORDER else len(LIB_TYPE_ORDER), x["id"])
+    rows, totals = [], [Decimal(0)] * len(months)
+    for i, x in enumerate(sorted(libs.values(), key=rank), 1):
+        totals = [a + b for a, b in zip(totals, x["vals"])]
+        rows.append({"no": i, "name": x["name"], "payCenter": x["pc"], "days": jnum(x["days"]),
+                     "vals": [jnum(v) for v in x["vals"]], "total": jnum(sum(x["vals"], Decimal(0)))})
+    return {"success": True, "mode": mode, "period": period, "head": head, "title": titles[head],
+            "months": months, "showDays": head in HEAD_DAYS, "rows": rows,
+            "totals": [jnum(v) for v in totals], "total": jnum(sum(totals, Decimal(0)))}
+
+
 def _paycenter_names():
     return [r["name"] for r in db.fetch_all("SELECT name FROM pay_centers ORDER BY id")]
 
@@ -2233,6 +2280,8 @@ def admin_report_xlsx(kind):
         data = getPayCenterExpenseReport(a.get("month", ""))
     elif kind == "yearly":
         data = getYearlySummaryReport(a.get("fy", ""))
+    elif kind == "head":
+        data = getHeadReport(a.get("mode", ""), a.get("period", ""), a.get("head", ""))
     elif kind in VENDOR_REPORTS:
         data = VENDOR_REPORTS[kind]["fn"](a.get("month", ""))
     else:
@@ -2274,6 +2323,36 @@ def admin_report_xlsx(kind):
         ws.cell(row=r + 2, column=1, value="In Words: " + data["inWords"])
         for c, w in enumerate([9, 48, 22], 1): ws.column_dimensions[get_column_letter(c)].width = w
         fname = "Librarian_Report_%s_%s.xlsx" % (data["payCenter"], data["month"].replace("/", "-"))
+    elif kind == "head":
+        yr = data["mode"] == "year"
+        lead = ["வ.எண்."] + ([] if yr else ["ஊதிய மையம்"]) + ["நூலகத்தின் பெயர்"] + (["பணிநாட்கள்"] if data["showDays"] else [])
+        heads = lead + (data["months"] + ["மொத்தம்"] if yr else ["தொகை (₹)"])
+        n = len(heads)
+        ws.title = "தலைப்பு வாரி"
+        title("திண்டுக்கல் மாவட்ட நூலக ஆணைக்குழு", n, 1, 14)
+        title(data["title"] + " — செலவின அறிக்கை", n, 2, 12)
+        title(("நிதியாண்டு: " if yr else "மாதம்: ") + data["period"], n, 3, 12)
+        for c, h in enumerate(heads, 1):
+            x = ws.cell(row=5, column=c, value=h); x.font = bold; x.fill = head_fill; x.alignment = center; x.border = box
+        r = 6
+        for row in data["rows"]:
+            vals = [row["no"]] + ([] if yr else [row["payCenter"]]) + [row["name"]] + ([row["days"]] if data["showDays"] else [])
+            vals += row["vals"] + ([row["total"]] if yr else [])
+            for c, v in enumerate(vals, 1):
+                x = ws.cell(row=r, column=c, value=v); x.border = box
+                if c > len(lead): x.number_format = money
+            r += 1
+        vals = ["", "மொத்தம்"] + [""] * (len(lead) - 2) + data["totals"] + ([data["total"]] if yr else [])
+        for c, v in enumerate(vals, 1):
+            x = ws.cell(row=r, column=c, value=v); x.font = bold; x.border = box; x.fill = head_fill
+            if c > len(lead): x.number_format = money
+        for c, h in enumerate(heads, 1):
+            ws.column_dimensions[get_column_letter(c)].width = 8 if c == 1 else 40 if h == "நூலகத்தின் பெயர்" else 18
+        ws.page_setup.orientation = "landscape" if yr else "portrait"
+        ws.page_setup.fitToWidth = 1
+        ws.page_setup.fitToHeight = 0
+        ws.sheet_properties.pageSetUpPr.fitToPage = True
+        fname = "Head_Report_%s_%s.xlsx" % (data["title"], data["period"].replace("/", "-"))
     elif kind in VENDOR_REPORTS:
         spec = VENDOR_REPORTS[kind]
         ws.title = spec["sheet"]
