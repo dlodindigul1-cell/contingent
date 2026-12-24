@@ -149,7 +149,8 @@ def admin_transactions():
     month=(request.args.get('month') or '').strip()
     where=" WHERE month_year=%s" if month else ""
     rows=db.fetch_all("SELECT id,month_year,to_char(transaction_date,'DD/MM/YYYY') transaction_date,upi_number,payer_name,amount,status,library_name FROM receipt_bank_transactions"+where+" ORDER BY transaction_date, id",(month,) if month else None)
-    return jsonify(rows=[dict(r) for r in rows])
+    total=sum((r['amount'] for r in rows), Decimal('0'))
+    return jsonify(rows=[dict(r) for r in rows], total=float(total), total_words=_rupees_words(total))
 
 
 @receipts.get('/receipts/admin/dashboard')
