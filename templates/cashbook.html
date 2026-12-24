@@ -105,6 +105,8 @@ $('year').onclick = async () => {
   } catch (x) { say(x.message); }
 };
 $('lib').oninput = $('m').onchange = reset;
+$('lib').value = new URLSearchParams(location.search).get('lib') || '';
+if (!ADMIN) $('lib').readOnly = true;
 $('form').onchange = ev => {
   const p = ev.target.dataset.p; if (!p) return;
   const v = ev.target.type === 'checkbox' ? ev.target.checked : ev.target.value, k = p.split('.');
