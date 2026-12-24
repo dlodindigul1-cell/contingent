@@ -2889,6 +2889,22 @@ def saveCashMonth(libraryName, monthYear, entry, opening=None):
     return {"success": True, "message": "சேமிக்கப்பட்டது."}
 
 
+@rpc
+def resetCash(libraryName, what, monthYear=""):
+    """Admin: what='month' (அந்த மாதப் பதிவு) அல்லது 'opening' (ஆரம்ப இருப்பு) அழித்தல்."""
+    name, my = str(libraryName or "").strip(), str(monthYear or "").strip()
+    if what == "opening" and name:
+        db.execute("DELETE FROM cash_opening WHERE library_name = %s", (name,))
+    elif what == "month" and name and my:
+        db.execute("DELETE FROM cash_entries WHERE library_name = %s AND month_year = %s", (name, my))
+    else:
+        return {"success": False, "message": "நூலகம், மாதத்தைத் தேர்ந்தெடுக்கவும்."}
+    return {"success": True, "message": "அழிக்கப்பட்டது."}
+
+
+ADMIN_ONLY.add("resetCash")
+
+
 @app.get("/cashbook")
 def cashbook_page():
     if not (session.get("admin") or session.get("librarian")):
