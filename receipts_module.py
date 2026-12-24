@@ -259,6 +259,24 @@ def approve(rid):
     db.execute("UPDATE receipt_bank_transactions SET status='used' WHERE receipt_id=%s",(rid,))
     return jsonify(success=True,message='ஒப்புதல் வழங்கப்பட்டது.')
 
+@receipts.post('/receipts/admin/delete-receipt/<int:rid>')
+def delete_receipt(rid):
+    """ஒரு நூலகத்தின் ஒரு மாத வரவினப் பதிவை மட்டும் அழித்தல். UPI எண்கள் அழியாது; மீண்டும் பதிவு செய்யக் கிடைக்கும்."""
+    if not _admin(): return jsonify(success=False,message='Admin அனுமதி தேவை'),403
+    reason=str((request.get_json(silent=True) or {}).get('reason') or '').strip()
+    if not reason: return jsonify(success=False,message='நீக்கக் காரணம் அவசியம்.'),400
+    def work(conn):
+        with conn.cursor() as c:
+            c.execute('SELECT library_name,month_year,total_amount FROM library_receipts WHERE id=%s FOR UPDATE',(rid,)); row=c.fetchone()
+            if not row: raise ValueError('பதிவு கிடைக்கவில்லை.')
+            c.execute("UPDATE receipt_bank_transactions SET status='available',library_name=NULL,receipt_id=NULL,uploaded_at=now() WHERE receipt_id=%s",(rid,))
+            c.execute('DELETE FROM library_receipts WHERE id=%s',(rid,))
+            _audit(c,'delete_receipt',f'{row[0]} / {row[1]} ₹{row[2]}; காரணம்: {reason}')
+            return row[0],row[1]
+    try: lib,month=db.run(work)
+    except ValueError as e: return jsonify(success=False,message=str(e)),400
+    return jsonify(success=True,message=f'{lib} — {month} வரவினப் பதிவு அழிக்கப்பட்டது.')
+
 @receipts.post('/receipts/admin/delete-transaction/<int:tid>')
 def release_transaction(tid):
     if not _admin(): return jsonify(success=False),403
