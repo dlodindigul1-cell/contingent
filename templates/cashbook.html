@@ -31,6 +31,15 @@ let d, e, draft = [], asking = false, rdate = '', rstart = '';
 const noText = v => v.first_no === v.last_no ? String(v.first_no) : v.first_no + ' முதல் ' + v.last_no + ' வரை';
 const headText = v => Object.entries(v.heads).map(([k, a]) => k + ' ₹' + a).join(' + ');
 const inp = (path, val, type) => '<input type="' + (type || 'text') + '" data-p="' + path + '" value="' + esc(val) + '">';
+// தனிப் பட்டியல் வரிகள்: தேதி, இனம், தொகை
+function rows(k, title) {
+  if (!e[k].length) e[k].push({date: '', head: EXP[0], receipt: '', amt: ''});
+  return '<h4>' + title + '</h4>' + table(['தேதி', 'இனம்', 'தொகை ₹', ''], e[k].map((x, i) => [
+    inp(k + '.' + i + '.date', x.date, 'date'),
+    '<select data-p="' + k + '.' + i + '.head">' + EXP.map(h => '<option' + (h === x.head ? ' selected' : '') + '>' + h + '</option>').join('') + '</select>',
+    inp(k + '.' + i + '.amt', x.amt, 'number'),
+    '<button data-del="' + k + '.' + i + '">நீக்கு</button>'])) + '<p><button data-add="' + k + '">+ வரி சேர்</button></p>';
+}
 function form() {
   let h = '';
   if (!d.openingSet) h += '<p>' + d.startTxt + ' ஆரம்ப இருப்பு (ஒருமுறை மட்டும்): <input type="number" id="ob" min="0" step="any" placeholder="0 அல்லது அதற்கு மேல்"></p>';
