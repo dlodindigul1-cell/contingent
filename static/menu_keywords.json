@@ -208,7 +208,11 @@
   "receipt approval",
   "library receipts",
   "varavinam",
-  "statistics"
+  "statistics",
+  "delete receipt",
+  "delete receipt entry",
+  "remove receipt record",
+  "pending receipts"
  ],
  "/receipts/reports": [
   "receipts reports",
@@ -410,5 +414,39 @@
   "rent to owner",
   "vendor rent",
   "rent amount"
+ ],
+ "/cashbook": [
+  "cash book",
+  "cashbook",
+  "cash register",
+  "model cash book",
+  "receipt number",
+  "receipt entry",
+  "receipt book",
+  "opening balance",
+  "closing balance",
+  "delete cash entry",
+  "start period",
+  "contingent receipts and expenditure",
+  "rokka pathivedu"
+ ],
+ "/disbursement": [
+  "disbursement",
+  "disbursement register",
+  "disbursement date",
+  "disbursement amount",
+  "acquittance",
+  "signature",
+  "bank credit date",
+  "newspaper credit date",
+  "rent credit date",
+  "pattuvada",
+  "pattuvada pathivedu"
+ ],
+ "/admin/library-reports": [
+  "library annual reports",
+  "library wise annual report",
+  "librarian annual report",
+  "yearly library report"
  ]
 }
