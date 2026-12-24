@@ -9,8 +9,8 @@ select,input,button{padding:9px;font:inherit;border:1px solid #cbd5e1;border-rad
 <input id="lib" list="libs" placeholder="நூலகம்" size="34"><datalist id="libs"></datalist> <input id="m" type="month"> <button id="go">காட்டு</button>
 {% if is_admin %}<p>நாளிதழ் / வாடகை வங்கி வரவுத் தேதி (அனைத்து நூலகங்களுக்கும்): <input id="bd" type="date"> <button id="bsave">தேதியைச் சேமி</button></p>{% endif %}
 <p id="msg"></p></div>
-<div class="card" id="box" hidden><p>நூலகர் பெயர்: <input id="who"> அனைத்திற்கும் ஒரே தேதி: <input id="all" type="date"></p>
-<div id="page" style="width:760px;padding:16px;background:#fff;color:#000"></div>
+<div class="card" id="box" hidden><p>நூலகர் பெயர்: <input id="who"> அனைத்திற்கும் ஒரே பட்டுவாடா நாள்: <input id="all" type="date"></p>
+<div id="page" style="width:900px;padding:16px;background:#fff;color:#000"></div>
 <p><button id="save">💾 சேமி</button> <button id="pdf">📥 PDF பதிவிறக்கு</button></p></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
@@ -30,12 +30,14 @@ async function rpc(name, args) {
 const say = t => $('msg').textContent = t;
 function draw() {
   const td = (x, a) => '<td style="border:1px solid #000;padding:9px 5px;text-align:' + (a || 'left') + '">' + x + '</td>';
+  const date = (v, key) => '<input type="date" data-i="' + key + '" value="' + v + '" style="width:118px;padding:2px">';
+  const total = data.rows.reduce((a, r) => a + r.amt, 0).toFixed(2);
   $('page').innerHTML = '<div style="text-align:center;font-weight:700">' + esc(data.library) + '<br>பட்டுவாடா பதிவேடு – ' + data.month + '</div>' +
-    '<table style="width:100%;border-collapse:collapse;margin-top:12px;font-size:13px"><tr>' + ['தேதி','இனம்','பெயர்','தொகை ₹','கையெழுத்து'].map(x => td('<b>' + x + '</b>','center')).join('') + '</tr>' +
-    data.rows.map((r, i) => '<tr>' + td(r.direct ? dmy(r.date) : '<input type="date" data-i="' + i + '" value="' + r.date + '">') + td(esc(r.head)) +
-      td(esc(r.direct ? '' : r.wage ? r.person : $('who').value)) + td(r.amt.toFixed(2), 'right') +
-      td(r.direct ? 'வங்கிக் கணக்கில் நேரடியாக வரவு வைக்கப்பட்டது' : '') + '</tr>').join('') +
-    '<tr>' + td('') + td('<b>மொத்தம்</b>') + td('') + td('<b>' + data.rows.reduce((a, r) => a + r.amt, 0).toFixed(2) + '</b>','right') + td('') + '</tr></table>';
+    '<table style="width:100%;border-collapse:collapse;margin-top:12px;font-size:12px"><tr>' + ['நாள்','இனம்','பெயர்','தொகை ₹','பட்டுவாடா தொகை ₹','பட்டுவாடா நாள்','கையொப்பம்'].map(x => td('<b>' + x + '</b>','center')).join('') + '</tr>' +
+    data.rows.map((r, i) => '<tr>' + td(r.direct ? dmy(r.date) : date(data.recd, 'recd')) + td(esc(r.head)) +
+      td(esc(r.direct ? '' : r.wage ? r.person : $('who').value)) + td(r.amt.toFixed(2), 'right') + td(r.amt.toFixed(2), 'right') +
+      td(r.direct ? dmy(r.date) : date(r.date, i)) + td(r.direct ? 'வங்கிக் கணக்கில் நேரடியாக வரவு' : '<span style="display:inline-block;width:110px"></span>') + '</tr>').join('') +
+    '<tr>' + td('') + td('<b>மொத்தம்</b>') + td('') + td('<b>' + total + '</b>','right') + td('<b>' + total + '</b>','right') + td('') + td('') + '</tr></table>';
 }
 $('go').onclick = async () => {
   data = null; $('box').hidden = true; say('');
@@ -47,10 +49,13 @@ $('go').onclick = async () => {
 };
 $('lib').oninput = $('m').onchange = () => { data = null; $('box').hidden = true; };
 $('who').oninput = draw;
-$('page').onchange = e => { if (e.target.dataset.i) data.rows[e.target.dataset.i].date = e.target.value; };
+$('page').onchange = e => {
+  const i = e.target.dataset.i;
+  if (i === 'recd') { data.recd = e.target.value; draw(); } else if (i) data.rows[i].date = e.target.value;
+};
 $('all').onchange = () => { data.rows.forEach(r => { if (!r.direct) r.date = $('all').value; }); draw(); };
 $('save').onclick = async () => {
-  const dates = {}; data.rows.forEach(r => { if (!r.direct) dates[r.head] = r.date; });
+  const dates = {__recd: data.recd}; data.rows.forEach(r => { if (!r.direct) dates[r.head] = r.date; });
   try { say((await rpc('saveDisbursementRegister', [data.library, data.month, $('who').value, dates])).message); } catch (e) { say(e.message); }
 };
 if ($('bsave')) $('bsave').onclick = async () => {

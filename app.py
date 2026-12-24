@@ -2778,7 +2778,9 @@ def getDisbursementRegister(libraryName, monthYear):
         wage = "தினக்கூலி" in h and "காவலர்" not in h
         rows.append({"head": h, "amt": it["amt"], "direct": direct, "wage": wage, "person": it["person"],
                      "date": (bank or {}).get("d", "") if direct else (saved.get("dates") or {}).get(h, "")})
-    return {"success": True, "library": name, "month": my, "rows": rows,
+    cash = db.fetch_one("SELECT data FROM cash_entries WHERE library_name = %s AND month_year = %s", (name, my))
+    recd = (saved.get("dates") or {}).get("__recd") or ((cash or {}).get("data") or {}).get("office", "")
+    return {"success": True, "library": name, "month": my, "rows": rows, "recd": recd,
             "librarian": saved.get("librarian_name", ""), "bankDate": (bank or {}).get("d", "")}
 
 
@@ -2870,6 +2872,18 @@ def _cash_receipts(name, months):
     return out
 
 
+def _cash_deposits(name, my, receipts):
+    """வங்கியில் செலுத்தியவை [{date, amt}]. பாஸ்புத்தக UPI மொத்தம் பொருந்தினால் UPI தேதி வாரியாக; இல்லையெனில் இனம் வாரியாக."""
+    tx = db.fetch_all("SELECT to_char(t.transaction_date, 'YYYY-MM-DD') AS d, SUM(t.amount) AS a "
+                      "FROM receipt_bank_transactions t JOIN library_receipts r ON r.id = t.receipt_id "
+                      "WHERE r.library_name = %s AND r.month_year = %s AND r.status = 'approved' AND r.mode = 'income' "
+                      "GROUP BY t.transaction_date ORDER BY t.transaction_date", (name, my))
+    if tx and round(sum(float(x["a"]) for x in tx), 2) == round(sum(x["amt"] for x in receipts), 2):
+        return [{"date": x["d"], "amt": float(x["a"]), "head": ""} for x in tx]
+    # Excel மூலம் ஏற்றிய பழைய பதிவுகள்: பல தேதிகள் இருந்தால் கடைசித் தேதி
+    return [{"date": max(x.strip()[:10] for x in r["bank"].split(",")), "amt": r["amt"], "head": r["head"]} for r in receipts]
+
+
 @rpc
 def getCashMonth(libraryName, monthYear):
     name, my = str(libraryName or "").strip(), str(monthYear or "").strip()
@@ -2916,7 +2930,12 @@ def getCashMonth(libraryName, monthYear):
     v, _ = _voucher_data(name, my)
     bank = db.fetch_one("SELECT to_char(credit_date, 'YYYY-MM-DD') AS d FROM bank_credit_dates WHERE month_year = %s", (my,))
     dis = db.fetch_one("SELECT dates FROM disbursement_register WHERE library_name = %s AND month_year = %s", (name, my))
-    return {"success": True, "library": name, "month": my, "startTxt": "%02d/%d" % _cash_start()[::-1], "openingSet": bool(op), "opening": round(bal, 2),
+    waiting = db.fetch_one("SELECT total_amount FROM library_receipts WHERE library_name = %s AND month_year = %s "
+                           "AND status = 'pending' AND mode = 'income'", (name, my))
+    return {"success": True, "deposits": _cash_deposits(name, my, rec.get(my, [])),
+            "pendingApproval": float(waiting["total_amount"]) if waiting else 0,
+            "prevLeft": {h: round(a, 2) for h, a in prev_left.items() if round(a, 2)},
+            "library": name, "month": my, "startTxt": "%02d/%d" % _cash_start()[::-1], "openingSet": bool(op), "opening": round(bal, 2),
             "receipts": rec.get(my, []), "entry": saved.get(my, {}),
             "heads": [t for t, _ in RECEIPT_YEAR_COLS],
             "vouchers": [x for x in rows if x["month_year"] == my],
@@ -2990,7 +3009,17 @@ def addCashReceipt(libraryName, monthYear, r):
     try:
         date = dt.date.fromisoformat(r["date"]).isoformat()
         kind, one = r["kind"], bool(r.get("single"))
-        if kind == "other":
+        if kind == "lines":                 # ஒரு ரசீது, ஒன்று அல்லது பல இனங்கள்
+            allowed = [t for t, _ in RECEIPT_YEAR_COLS]
+            heads, count = {}, 1
+            for h, a in r["heads"].items():
+                a = round(float(a), 2)
+                if h not in allowed or not 0 < a < 1e7:
+                    raise ValueError
+                heads[h] = a
+            if not heads:
+                raise ValueError
+        elif kind == "other":
             head, amt = str(r["head"]), round(float(r["amt"]), 2)
             if head not in [t for t, _ in RECEIPT_YEAR_COLS] or not 0 < amt < 1e7:
                 raise ValueError
