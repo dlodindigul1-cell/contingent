@@ -525,3 +525,12 @@ CREATE TABLE IF NOT EXISTS email_change_requests (
   decided_at   TIMESTAMPTZ
 );
 CREATE INDEX IF NOT EXISTS email_change_requests_lib ON email_change_requests (library_name, status);
+
+CREATE TABLE IF NOT EXISTS disbursement_register (
+  library_name TEXT NOT NULL, month_year TEXT NOT NULL,
+  librarian_name TEXT NOT NULL DEFAULT '', dates JSONB NOT NULL DEFAULT '{}',
+  PRIMARY KEY (library_name, month_year));
+CREATE TABLE IF NOT EXISTS bank_credit_dates (month_year TEXT PRIMARY KEY, credit_date DATE NOT NULL);
+CREATE TABLE IF NOT EXISTS cash_opening (library_name TEXT PRIMARY KEY, amount NUMERIC(14,2) NOT NULL);
+CREATE TABLE IF NOT EXISTS cash_entries (library_name TEXT NOT NULL, month_year TEXT NOT NULL, data JSONB NOT NULL,
+  PRIMARY KEY (library_name, month_year));

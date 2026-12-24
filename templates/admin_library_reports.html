@@ -1,0 +1,66 @@
+<!doctype html><html lang="ta"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>நூலக வாரியான ஆண்டு அறிக்கைகள்</title>
+<style>@font-face{font-family:'Noto Sans Tamil';src:url('/static/fonts/NotoSansTamil-Regular.ttf')}
+@font-face{font-family:'Noto Sans Tamil';font-weight:700;src:url('/static/fonts/NotoSansTamil-Bold.ttf')}
+body{font-family:'Noto Sans Tamil',Arial,sans-serif;background:#f4f6fa;color:#17243a;margin:0;padding:18px}
+.card{background:#fff;border-radius:12px;padding:16px;margin:0 auto 14px;max-width:1200px;box-shadow:0 2px 12px #0001;overflow:auto}
+select,input,button{padding:9px;font:inherit;border:1px solid #cbd5e1;border-radius:6px}button{background:#174a78;color:#fff;cursor:pointer}</style></head><body>
+<div class="card"><a href="/admin">← Admin முகப்பு</a><h2>நூலக வாரியான ஆண்டு அறிக்கைகள்</h2>
+<input id="lib" list="libs" placeholder="நூலகத்தைத் தேர்ந்தெடுக்கவும்" size="34"><datalist id="libs"></datalist>
+<select id="kind"><option value="receipt">ஆண்டுச் சுருக்கம் – வரவுகள்</option><option value="expense">ஆண்டுச் சுருக்கம் – செலவுகள்</option><option value="audit">தணிக்கைப் படிவம்</option></select>
+<select id="fy"></select> <button id="go">காட்டு</button> <button id="pdf" hidden>📥 PDF பதிவிறக்கு</button><p id="msg"></p></div>
+<div class="card" id="out" hidden></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="/static/report_common.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+let pdfJob = null;
+const now = new Date(), cur = now.getMonth() >= 3 ? now.getFullYear() : now.getFullYear() - 1;
+function years() {          // தணிக்கைப் படிவம்: முடிவுற்ற ஆண்டுகள் மட்டும்
+  const last = $('kind').value === 'audit' ? cur - 1 : cur;
+  $('fy').innerHTML = '';
+  for (let y = last; y >= 2024; y--) $('fy').add(new Option(y + '-' + (y + 1), y + '-' + String(y + 1).slice(2)));
+}
+function clearOut() { pdfJob = null; $('pdf').hidden = $('out').hidden = true; $('out').innerHTML = $('msg').textContent = ''; }
+$('kind').onchange = () => { years(); clearOut(); };
+$('lib').oninput = $('fy').onchange = clearOut;
+years();
+async function rpc(name, args) {
+  const r = await fetch('/rpc/' + name, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(args)});
+  const j = await r.json();
+  if (!r.ok || !j.result) throw new Error(j.__error || 'அறிக்கை கிடைக்கவில்லை');
+  if (!j.result.success) throw new Error(j.result.message);
+  return j.result;
+}
+fetch('/admin/api/libraries').then(r => r.json()).then(j => (j.rows || []).forEach(l => $('libs').appendChild(new Option(l.name))))
+  .catch(() => $('msg').textContent = 'நூலகப் பட்டியலைப் படிக்க முடியவில்லை');
+$('go').onclick = async () => {
+  clearOut();
+  const lib = $('lib').value.trim(), kind = $('kind').value, fy = $('fy').value;
+  if (!lib) { $('msg').textContent = 'நூலகத்தைத் தேர்ந்தெடுக்கவும்.'; return; }
+  $('msg').textContent = 'ஏற்றப்படுகிறது…';
+  try {
+    let html, job;
+    if (kind === 'expense') {
+      const d = await rpc('getLibraryYearlyExpense', [lib, fy]);
+      html = '<style>' + yeCss() + '</style>' + yePageHtml(d); job = () => makeYearlyExpensePdf(d);
+    } else {
+      const d = await rpc('getLibraryReceiptYearly', [lib, fy, kind === 'audit']);
+      let page;
+      if (kind === 'audit') {
+        if (!d.saved) throw new Error('இந்த ஆண்டுத் தணிக்கைப் படிவ விவரங்களை நூலகர் இன்னும் சேமிக்கவில்லை.');
+        page = ryAuditHtml(d, d.saved);
+      } else page = rySummaryHtml(d);
+      html = '<style>' + ryCss() + '</style>' + page;
+      job = () => makePortraitPdf(page, ryFile(kind === 'audit' ? 'Audit_Form' : 'Yearly_Receipt', d));
+    }
+    $('out').innerHTML = html; $('out').hidden = $('pdf').hidden = false; pdfJob = job; $('msg').textContent = '';
+  } catch (e) { $('msg').textContent = e.message; }
+};
+$('pdf').onclick = async () => {
+  $('pdf').disabled = true;
+  try { await pdfJob(); } catch (e) { $('msg').textContent = 'PDF உருவாக்க முடியவில்லை: ' + e.message; }
+  $('pdf').disabled = false;
+};
+</script></body></html>

@@ -1,0 +1,69 @@
+<!doctype html><html lang="ta"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>பட்டுவாடா பதிவேடு</title>
+<style>@font-face{font-family:'Noto Sans Tamil';src:url('/static/fonts/NotoSansTamil-Regular.ttf')}
+@font-face{font-family:'Noto Sans Tamil';font-weight:700;src:url('/static/fonts/NotoSansTamil-Bold.ttf')}
+body{font-family:'Noto Sans Tamil',Arial,sans-serif;background:#f4f6fa;color:#17243a;margin:0;padding:18px}
+.card{background:#fff;border-radius:12px;padding:16px;margin:0 auto 14px;max-width:1200px;box-shadow:0 2px 12px #0001;overflow:auto}
+select,input,button{padding:9px;font:inherit;border:1px solid #cbd5e1;border-radius:6px}button{background:#174a78;color:#fff;cursor:pointer}</style></head><body>
+<div class="card"><a href="{{ '/admin' if is_admin else '/' }}">← முகப்பு</a><h2>பட்டுவாடா பதிவேடு</h2>
+<input id="lib" list="libs" placeholder="நூலகம்" size="34"><datalist id="libs"></datalist> <input id="m" type="month"> <button id="go">காட்டு</button>
+{% if is_admin %}<p>நாளிதழ் / வாடகை வங்கி வரவுத் தேதி (அனைத்து நூலகங்களுக்கும்): <input id="bd" type="date"> <button id="bsave">தேதியைச் சேமி</button></p>{% endif %}
+<p id="msg"></p></div>
+<div class="card" id="box" hidden><p>நூலகர் பெயர்: <input id="who"> அனைத்திற்கும் ஒரே தேதி: <input id="all" type="date"></p>
+<div id="page" style="width:760px;padding:16px;background:#fff;color:#000"></div>
+<p><button id="save">💾 சேமி</button> <button id="pdf">📥 PDF பதிவிறக்கு</button></p></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const esc = t => String(t || '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const dmy = d => d ? d.split('-').reverse().join('-') : '';
+const month = () => $('m').value.split('-').reverse().join('/');
+let data = null;
+$('lib').value = new URLSearchParams(location.search).get('lib') || '';
+async function rpc(name, args) {
+  const r = await fetch('/rpc/' + name, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(args)});
+  const j = await r.json();
+  if (!j.result || !j.result.success) throw new Error((j.result && j.result.message) || j.__error || 'பிழை');
+  return j.result;
+}
+const say = t => $('msg').textContent = t;
+function draw() {
+  const td = (x, a) => '<td style="border:1px solid #000;padding:9px 5px;text-align:' + (a || 'left') + '">' + x + '</td>';
+  $('page').innerHTML = '<div style="text-align:center;font-weight:700">' + esc(data.library) + '<br>பட்டுவாடா பதிவேடு – ' + data.month + '</div>' +
+    '<table style="width:100%;border-collapse:collapse;margin-top:12px;font-size:13px"><tr>' + ['தேதி','இனம்','பெயர்','தொகை ₹','கையெழுத்து'].map(x => td('<b>' + x + '</b>','center')).join('') + '</tr>' +
+    data.rows.map((r, i) => '<tr>' + td(r.direct ? dmy(r.date) : '<input type="date" data-i="' + i + '" value="' + r.date + '">') + td(esc(r.head)) +
+      td(esc(r.direct ? '' : r.wage ? r.person : $('who').value)) + td(r.amt.toFixed(2), 'right') +
+      td(r.direct ? 'வங்கிக் கணக்கில் நேரடியாக வரவு வைக்கப்பட்டது' : '') + '</tr>').join('') +
+    '<tr>' + td('') + td('<b>மொத்தம்</b>') + td('') + td('<b>' + data.rows.reduce((a, r) => a + r.amt, 0).toFixed(2) + '</b>','right') + td('') + '</tr></table>';
+}
+$('go').onclick = async () => {
+  data = null; $('box').hidden = true; say('');
+  try {
+    data = await rpc('getDisbursementRegister', [$('lib').value.trim(), month()]);
+    $('who').value = data.librarian; if ($('bd')) $('bd').value = data.bankDate;
+    $('box').hidden = false; draw();
+  } catch (e) { say(e.message); }
+};
+$('lib').oninput = $('m').onchange = () => { data = null; $('box').hidden = true; };
+$('who').oninput = draw;
+$('page').onchange = e => { if (e.target.dataset.i) data.rows[e.target.dataset.i].date = e.target.value; };
+$('all').onchange = () => { data.rows.forEach(r => { if (!r.direct) r.date = $('all').value; }); draw(); };
+$('save').onclick = async () => {
+  const dates = {}; data.rows.forEach(r => { if (!r.direct) dates[r.head] = r.date; });
+  try { say((await rpc('saveDisbursementRegister', [data.library, data.month, $('who').value, dates])).message); } catch (e) { say(e.message); }
+};
+if ($('bsave')) $('bsave').onclick = async () => {
+  try { say((await rpc('saveBankCreditDate', [month(), $('bd').value])).message); if (data) $('go').click(); } catch (e) { say(e.message); }
+};
+$('pdf').onclick = async () => {
+  try {
+    await document.fonts.ready;
+    const c = await html2canvas($('page'), {scale:2, onclone: d => d.querySelectorAll('#page input').forEach(i => i.replaceWith(dmy(i.value)))});
+    const p = new window.jspdf.jsPDF({unit:'mm', format:'a4'});
+    let w = 194, h = c.height * w / c.width; if (h > 281) { h = 281; w = c.width * h / c.height; }
+    p.addImage(c.toDataURL('image/jpeg', .98), 'JPEG', (210 - w) / 2, 8, w, h); p.save('Pattuvada_' + $('m').value + '.pdf');
+  } catch (e) { say('PDF பிழை: ' + e.message); }
+};
+if ({{ 'true' if is_admin else 'false' }}) fetch('/admin/api/libraries').then(r => r.json()).then(j => (j.rows || []).forEach(l => $('libs').appendChild(new Option(l.name))));
+</script></body></html>

@@ -14,7 +14,8 @@ from decimal import Decimal
 from html import escape
 from zoneinfo import ZoneInfo
 
-from flask import Flask, Response, jsonify, redirect, request, session
+import json
+from flask import Flask, Response, jsonify, redirect, request, session, render_template
 from psycopg2.extras import execute_values
 
 import db
@@ -934,9 +935,10 @@ def _voucher_data(name, my):
     rates = getWageRates()
     items = []
 
-    def add(text, amt, subs=None):
+    def add(text, amt, subs=None, head=None, person=""):
         if d(amt) > 0:
-            items.append({"text": text, "amt": float(d(amt)), "subs": subs or []})
+            items.append({"text": text, "amt": float(d(amt)), "subs": subs or [],
+                          "head": head or text, "person": person})
     papers = db.fetch_all("SELECT COALESCE(NULLIF(n.name, ''), 'நாளிதழ் ' || cn.slot) AS nm, cn.amount FROM claim_newspapers cn "
                           "LEFT JOIN newspapers n ON n.slot = cn.slot WHERE cn.claim_id = %s AND cn.amount > 0 ORDER BY cn.slot", (row["id"],))
     p_total = sum((d(p["amount"]) for p in papers), Decimal(0)) + d(row["newspaper_total_amount"])
@@ -947,10 +949,10 @@ def _voucher_data(name, my):
         return v if v > 0 else d(row.get(days_col)) * d(rates.get(rate_key))
     t = lambda k: str(row.get(k) or "").strip()
     nd = lambda k: ("%g" % float(d(row.get(k))))
-    add("தினக்கூலி கூட்டுநர் - %s - பணிநாள் %s" % (t("partner_name_tamil"), nd("partner_days")), wage("partner_amount", "partner_days", "partner"))
-    add("தினக்கூலி நூலகப் பணியாளர் - %s - பணிநாள் %s" % (t("staff_name_tamil"), nd("staff_days")), wage("staff_amount", "staff_days", "staff"))
+    add("தினக்கூலி கூட்டுநர் - %s - பணிநாள் %s" % (t("partner_name_tamil"), nd("partner_days")), wage("partner_amount", "partner_days", "partner"), head="தினக்கூலி கூட்டுநர்", person=t("partner_name_tamil"))
+    add("தினக்கூலி நூலகப் பணியாளர் - %s - பணிநாள் %s" % (t("staff_name_tamil"), nd("staff_days")), wage("staff_amount", "staff_days", "staff"), head="தினக்கூலி நூலகப் பணியாளர்", person=t("staff_name_tamil"))
     add("பகுதி நேர நூலகத் தினக்கூலிப் பணியாளர் - %s - பணிநாள் %s" % (t("part_time_staff_name"), nd("part_time_staff_days")),
-        wage("part_time_amount", "part_time_staff_days", "partTime"))
+        wage("part_time_amount", "part_time_staff_days", "partTime"), head="பகுதி நேர நூலகத் தினக்கூலிப் பணியாளர்", person=t("part_time_staff_name"))
     add("மின் கட்டணம்", row["electricity_bill"])
     add("கட்டட வாடகை - " + t("rent_owner_name"), row["rent_amount"])
     add("வைஃபை / தொலைபேசி கட்டணம்", row["phone_wifi_amount"])
@@ -2742,6 +2744,156 @@ def admin_home():
     if not session.get("admin"):
         return landing_page(next_url="/admin", open_admin=True)
     return Response(ADMIN_HTML, mimetype="text/html")
+
+
+@app.get("/admin/library-reports")
+def admin_library_reports_page():
+    """Admin: நூலகம் தேர்ந்து நூலகர் ஆண்டு அறிக்கைகளைப் பார்த்தல் / PDF."""
+    if not session.get("admin"):
+        return landing_page(next_url="/admin/library-reports", open_admin=True)
+    return render_template("admin_library_reports.html")
+
+
+# ------------------------------------------------------------------
+#  8. பட்டுவாடா பதிவேடு
+# ------------------------------------------------------------------
+@rpc
+def getDisbursementRegister(libraryName, monthYear):
+    name, my = str(libraryName or "").strip(), str(monthYear or "").strip()
+    v, err = _voucher_data(name, my)
+    if err:
+        return err
+    if not v["approved"]:
+        return {"success": False, "message": "இந்த மாதச் செலவினம் இன்னும் அனுமதிக்கப்படவில்லை."}
+    saved = db.fetch_one("SELECT librarian_name, dates FROM disbursement_register "
+                         "WHERE library_name = %s AND month_year = %s", (name, my)) or {}
+    bank = db.fetch_one("SELECT to_char(credit_date, 'YYYY-MM-DD') AS d FROM bank_credit_dates WHERE month_year = %s", (my,))
+    rows = []
+    for it in v["items"]:
+        h = it["head"]
+        direct = h == "நாளிதழ்கள்" or h.startswith("கட்டட வாடகை")
+        wage = "தினக்கூலி" in h and "காவலர்" not in h
+        rows.append({"head": h, "amt": it["amt"], "direct": direct, "wage": wage, "person": it["person"],
+                     "date": (bank or {}).get("d", "") if direct else (saved.get("dates") or {}).get(h, "")})
+    return {"success": True, "library": name, "month": my, "rows": rows,
+            "librarian": saved.get("librarian_name", ""), "bankDate": (bank or {}).get("d", "")}
+
+
+@rpc
+def saveDisbursementRegister(libraryName, monthYear, librarian, dates):
+    name, my, who = (str(x or "").strip() for x in (libraryName, monthYear, librarian))
+    if not name or not my:
+        return {"success": False, "message": "நூலகம், மாதம் தேவை."}
+    clean = {}
+    for k, val in (dates or {}).items():
+        try:
+            clean[str(k)] = dt.date.fromisoformat(str(val)).isoformat()
+        except ValueError:
+            pass
+    db.execute("INSERT INTO disbursement_register (library_name, month_year, librarian_name, dates) "
+               "VALUES (%s, %s, %s, %s) ON CONFLICT (library_name, month_year) DO UPDATE "
+               "SET librarian_name = EXCLUDED.librarian_name, dates = EXCLUDED.dates",
+               (name, my, who, json.dumps(clean, ensure_ascii=False)))
+    return {"success": True, "message": "சேமிக்கப்பட்டது."}
+
+
+@rpc
+def saveBankCreditDate(monthYear, date):
+    my = str(monthYear or "").strip()
+    try:
+        d = dt.date.fromisoformat(str(date))
+    except ValueError:
+        return {"success": False, "message": "தேதியைத் தேர்ந்தெடுக்கவும்."}
+    db.execute("INSERT INTO bank_credit_dates (month_year, credit_date) VALUES (%s, %s) "
+               "ON CONFLICT (month_year) DO UPDATE SET credit_date = EXCLUDED.credit_date", (my, d))
+    return {"success": True, "message": my + " – அனைத்து நூலகங்களுக்கும் சேமிக்கப்பட்டது."}
+
+
+ADMIN_ONLY.add("saveBankCreditDate")
+
+
+@app.get("/disbursement")
+def disbursement_page():
+    if not (session.get("admin") or session.get("librarian")):
+        return landing_page(next_url="/")
+    return render_template("disbursement.html", is_admin=bool(session.get("admin")))
+
+
+# ------------------------------------------------------------------
+#  7. மாதிரி ரொக்கப் பதிவேடு (ஏப்ரல் 2024 முதல்)
+# ------------------------------------------------------------------
+def _cash_receipts(name, months):
+    out = {}
+    for r in db.fetch_all("SELECT * FROM library_receipts WHERE library_name = %s AND status = 'approved' "
+                          "AND mode = 'income' AND month_year = ANY(%s)", (name, list(months))):
+        out[r["month_year"]] = [{"head": t, "amt": float(r[c]), "bank": str(r["payment_dates"] or r["payment_date"] or "")}
+                                for t, c in RECEIPT_YEAR_COLS if (r[c] or 0) > 0]
+    return out
+
+
+@rpc
+def getCashMonth(libraryName, monthYear):
+    name, my = str(libraryName or "").strip(), str(monthYear or "").strip()
+    try:
+        m, y = int(my[:2]), int(my[3:])
+        dt.date(y, m, 1)
+    except ValueError:
+        return {"success": False, "message": "மாதத்தைத் தேர்ந்தெடுக்கவும்."}
+    if not name or (y, m) < (2024, 4):
+        return {"success": False, "message": "நூலகம், ஏப்ரல் 2024 அல்லது அதன் பிந்தைய மாதம் தேவை."}
+    op = db.fetch_one("SELECT amount FROM cash_opening WHERE library_name = %s", (name,))
+    saved = {r["month_year"]: r["data"] for r in db.fetch_all(
+        "SELECT month_year, data FROM cash_entries WHERE library_name = %s", (name,))}
+    before = [k for k in saved if (int(k[3:]), int(k[:2])) < (y, m)]
+    rec = _cash_receipts(name, before + [my])
+    # இருப்பு = ஆரம்பம் + கூடுதல் வரவு (வங்கியில் செலுத்தாதது) − முன்பே வரவு வைத்து இப்போது செலுத்தியது
+    # (அலுவலகத் தொகை, செலவு, அன்றே செலுத்திய வரவு ஆகியவை இருபக்கமும் சமன்)
+    bal = float(op["amount"]) if op else 0.0
+    for k in before:
+        e = saved[k]
+        bal += sum(float(x["amt"]) for x in e.get("extra", []))
+        bal -= sum(r["amt"] for r in rec.get(k, []) if e.get("rcpt", {}).get(r["head"], {}).get("earlier"))
+    v, _ = _voucher_data(name, my)
+    bank = db.fetch_one("SELECT to_char(credit_date, 'YYYY-MM-DD') AS d FROM bank_credit_dates WHERE month_year = %s", (my,))
+    dis = db.fetch_one("SELECT dates FROM disbursement_register WHERE library_name = %s AND month_year = %s", (name, my))
+    return {"success": True, "library": name, "month": my, "openingSet": bool(op), "opening": round(bal, 2),
+            "receipts": rec.get(my, []), "entry": saved.get(my, {}),
+            "items": [{"head": i["head"], "amt": i["amt"]} for i in v["items"]] if v and v["approved"] else [],
+            "bankDate": (bank or {}).get("d", ""), "dates": (dis or {}).get("dates", {})}
+
+
+@rpc
+def saveCashMonth(libraryName, monthYear, entry, opening=None):
+    cur = getCashMonth(libraryName, monthYear)
+    if not cur["success"]:
+        return cur
+    entry = entry if isinstance(entry, dict) else {}
+    try:
+        for k in ("extra", "sep"):
+            entry[k] = [{"date": dt.date.fromisoformat(x["date"]).isoformat(), "head": str(x["head"]).strip(),
+                         "receipt": str(x.get("receipt", "")).strip(), "amt": round(float(x["amt"]), 2)}
+                        for x in entry.get(k, [])]
+            if any(not x["head"] or not 0 < x["amt"] < 1e9 for x in entry[k]):
+                raise ValueError
+        if not cur["openingSet"]:
+            ob = float(opening)
+            if not 0 <= ob < 1e9:
+                raise ValueError
+            db.execute("INSERT INTO cash_opening (library_name, amount) VALUES (%s, %s) ON CONFLICT DO NOTHING",
+                       (cur["library"], ob))
+    except (ValueError, TypeError, KeyError):
+        return {"success": False, "message": "ஆரம்ப இருப்பு, தேதி, இனம், தொகை ஆகியவற்றைச் சரியாக நிரப்பவும்."}
+    db.execute("INSERT INTO cash_entries (library_name, month_year, data) VALUES (%s, %s, %s) "
+               "ON CONFLICT (library_name, month_year) DO UPDATE SET data = EXCLUDED.data",
+               (cur["library"], cur["month"], json.dumps(entry, ensure_ascii=False)))
+    return {"success": True, "message": "சேமிக்கப்பட்டது."}
+
+
+@app.get("/cashbook")
+def cashbook_page():
+    if not (session.get("admin") or session.get("librarian")):
+        return landing_page(next_url="/")
+    return render_template("cashbook.html", is_admin=bool(session.get("admin")))
 
 
 @app.get("/admin/import")
