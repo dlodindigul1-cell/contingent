@@ -2978,9 +2978,14 @@ def saveCashMonth(libraryName, monthYear, entry, opening=None):
 
 @rpc
 def resetCash(libraryName, what, monthYear=""):
-    """Admin: what='month' (அந்த மாதப் பதிவு) அல்லது 'opening' (ஆரம்ப இருப்பு) அழித்தல்."""
+    """நூலகர் / Admin: what='month' (அந்த மாதப் பதிவு) அல்லது 'opening' (ஆரம்ப இருப்பு) அழித்தல்."""
+    if not (session.get("admin") or session.get("librarian")):
+        return {"success": False, "message": "உள்நுழைவு தேவை."}
     name, my = str(libraryName or "").strip(), str(monthYear or "").strip()
     if what == "opening" and name:
+        if not session.get("admin") and db.fetch_one(
+                "SELECT 1 FROM cash_receipts WHERE library_name = %s AND month_year <> %s", (name, my)):
+            return {"success": False, "message": "பிற மாதங்களில் ரசீதுகள் உள்ளதால் ஆரம்ப இருப்பை Admin மட்டுமே அழிக்க முடியும்."}
         db.execute("DELETE FROM cash_opening WHERE library_name = %s", (name,))
     elif what == "month" and name and my:
         cur = getCashMonth(name, my)
@@ -2991,9 +2996,6 @@ def resetCash(libraryName, what, monthYear=""):
     else:
         return {"success": False, "message": "நூலகம், மாதத்தைத் தேர்ந்தெடுக்கவும்."}
     return {"success": True, "message": "அழிக்கப்பட்டது."}
-
-
-ADMIN_ONLY.add("resetCash")
 
 
 @rpc

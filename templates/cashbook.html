@@ -9,7 +9,7 @@ select,input,button{padding:9px;font:inherit;border:1px solid #cbd5e1;border-rad
 fieldset{border:1px solid #cbd5e1;border-radius:8px;margin:10px 0}</style></head><body>
 <div class="card"><a href="{{ '/admin' if is_admin else '/' }}">← முகப்பு</a><h2>மாதிரி ரொக்கப் பதிவேடு</h2>
 <input id="lib" list="libs" placeholder="நூலகம்" size="34"><datalist id="libs"></datalist> <input id="m" type="month">
-<button id="go">மாதம் காட்டு</button> <select id="fy"></select> <button id="year">ஆண்டு காட்டு</button>{% if is_admin %}<p><button id="delMonth" style="background:#b91c1c">🗑 இந்த மாதப் பதிவை அழி (ரசீது எண்…)</button> <button id="delOpening" style="background:#b91c1c">🗑 ஆரம்ப இருப்பை அழி</button></p>{% endif %}{% if is_admin %}<p><b>ரொக்கப் பதிவேடு, பட்டுவாடாப் பதிவேடு ஆரம்பக் காலம்:</b> <select id="sm"></select> <select id="sy"></select> <button id="ssave">நிர்ணயம் செய்</button></p>{% endif %}<p id="msg"></p></div>
+<button id="go">மாதம் காட்டு</button> <select id="fy"></select> <button id="year">ஆண்டு காட்டு</button><p><button id="delMonth" style="background:#b91c1c">🗑 இந்த மாதப் பதிவை அழி (ரசீது எண்…)</button> <button id="delOpening" style="background:#b91c1c">🗑 ஆரம்ப இருப்பை அழி</button></p>{% if is_admin %}<p><b>ரொக்கப் பதிவேடு, பட்டுவாடாப் பதிவேடு ஆரம்பக் காலம்:</b> <select id="sm"></select> <select id="sy"></select> <button id="ssave">நிர்ணயம் செய்</button></p>{% endif %}<p id="msg"></p></div>
 <div class="card" id="form" hidden></div><div class="card" id="check" hidden></div><div class="card" id="pages" hidden></div>
 <p style="text-align:center"><button id="pdf" hidden>📥 PDF பதிவிறக்கு (A4 Landscape)</button></p>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
@@ -155,12 +155,10 @@ async function wipe(what, label) {
   const lib = $('lib').value.trim(), my = $('m').value.split('-').reverse().join('/');
   if (!lib || (what === 'month' && !my)) { alert('நூலகம், மாதத்தைத் தேர்ந்தெடுக்கவும்.'); return; }
   if (!confirm(lib + (what === 'month' ? ' – ' + my : '') + '\n' + label + ' அழிக்கவா? மீட்க முடியாது.')) return;
-  try { const r = await rpc('resetCash', [lib, what, my]); reset(); say(r.message); } catch (x) { alert(x.message); }
+  try { const r = await rpc('resetCash', [lib, what, my]); draft = []; asking = false; rdate = rstart = ''; if (my) await month1(); else reset(); alert(r.message); } catch (x) { alert(x.message); }
 }
-if (ADMIN) {
-  $('delMonth').onclick = () => wipe('month', 'இந்த மாதப் பதிவை');
-  $('delOpening').onclick = () => wipe('opening', 'ஆரம்ப இருப்பை');
-}
+$('delMonth').onclick = () => wipe('month', 'இந்த மாதப் பதிவை');
+$('delOpening').onclick = () => wipe('opening', 'ஆரம்ப இருப்பை');
 $('year').onclick = async () => {
   reset(); say('ஏற்றப்படுகிறது…');
   const y = Number($('fy').value), now = new Date(); let html = '', sums = '', miss = [];
