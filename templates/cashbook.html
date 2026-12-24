@@ -6,8 +6,8 @@ body{font-family:'Noto Sans Tamil',Arial,sans-serif;background:#f4f6fa;color:#17
 .card{background:#fff;border-radius:12px;padding:16px;margin:0 auto 14px;max-width:1200px;box-shadow:0 2px 12px #0001;overflow:auto}
 select,input,button{padding:9px;font:inherit;border:1px solid #cbd5e1;border-radius:6px}button{background:#174a78;color:#fff;cursor:pointer}</style></head><body>
 <div class="card"><a href="{{ '/admin' if is_admin else '/' }}">← முகப்பு</a><h2>மாதிரி ரொக்கப் பதிவேடு</h2>
-<input id="lib" list="libs" placeholder="நூலகம்" size="34"><datalist id="libs"></datalist> <input id="m" type="month" min="2024-04">
-<button id="go">மாதம் காட்டு</button> <select id="fy"></select> <button id="year">ஆண்டு காட்டு</button>{% if is_admin %}<p><button id="delMonth" style="background:#b91c1c">🗑 இந்த மாதப் பதிவை அழி (ரசீது எண்…)</button> <button id="delOpening" style="background:#b91c1c">🗑 ஆரம்ப இருப்பை அழி</button></p>{% endif %}<p id="msg"></p></div>
+<input id="lib" list="libs" placeholder="நூலகம்" size="34"><datalist id="libs"></datalist> <input id="m" type="month">
+<button id="go">மாதம் காட்டு</button> <select id="fy"></select> <button id="year">ஆண்டு காட்டு</button>{% if is_admin %}<p><button id="delMonth" style="background:#b91c1c">🗑 இந்த மாதப் பதிவை அழி (ரசீது எண்…)</button> <button id="delOpening" style="background:#b91c1c">🗑 ஆரம்ப இருப்பை அழி</button></p>{% endif %}{% if is_admin %}<p><b>ரொக்கப் பதிவேடு, பட்டுவாடாப் பதிவேடு ஆரம்பக் காலம்:</b> <select id="sm"></select> <select id="sy"></select> <button id="ssave">நிர்ணயம் செய்</button></p>{% endif %}<p id="msg"></p></div>
 <div class="card" id="form" hidden></div><div class="card" id="pages" hidden></div>
 <p style="text-align:center"><button id="pdf" hidden>📥 PDF பதிவிறக்கு (A4 Landscape)</button></p>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
@@ -26,36 +26,33 @@ async function rpc(name, args) {
 const say = t => $('msg').textContent = t;
 const EXP = ['மின் கட்டணம்','குடிநீர் வரி','அஞ்சல் செலவினம்','நகல் எடுத்த செலவினம்','பேருந்து கட்டணம்','போக்குவரத்துக் கட்டணம்','வைஃபை / தொலைபேசி கட்டணம்','எழுதுபொருள்','பதிவேடு','மின்சாதனம்','நுகர்பொருள்','இதரச் செலவினம்'];
 let d, e;
+const noText = v => v.first_no === v.last_no ? String(v.first_no) : v.first_no + ' முதல் ' + v.last_no + ' வரை';
+const headText = v => Object.entries(v.heads).map(([k, a]) => k + ' ₹' + a).join(' + ');
 const inp = (path, val, type) => '<input type="' + (type || 'text') + '" data-p="' + path + '" value="' + esc(val) + '">';
 function form() {
   let h = '';
-  if (!d.openingSet) h += '<p>ஏப்ரல் 2024 ஆரம்ப இருப்பு (ஒருமுறை மட்டும்): <input type="number" id="ob" min="0" step="any" placeholder="0 அல்லது அதற்கு மேல்"></p>';
-  h += '<h3>வரவுகள் – ரசீது எண், வசூலித்த தேதி</h3>' + d.receipts.map((r, i) => {
-    const s = e.rcpt[r.head] || {};
-    return '<p>' + esc(r.head) + ' ₹' + r.amt + ' — ரசீது எண் ' + inp('r.' + i + '.receipt', s.receipt) + ' தேதி ' + inp('r.' + i + '.date', s.date, 'date') +
-      ' <label><input type="checkbox" data-p="r.' + i + '.earlier"' + (s.earlier ? ' checked' : '') + '> முந்தைய மாதமே வரவு வைக்கப்பட்டது</label></p>';
-  }).join('');
-  const rows = (k, title) => '<h3>' + title + '</h3>' + e[k].map((x, i) => '<p>' + inp(k + '.' + i + '.date', x.date, 'date') + ' ' +
-    (k === 'sep' ? '<select data-p="sep.' + i + '.head">' + EXP.map(o => '<option' + (o === x.head ? ' selected' : '') + '>' + o + '</option>').join('') + '</select>'
-      : inp(k + '.' + i + '.head', x.head) + ' ரசீது ' + inp(k + '.' + i + '.receipt', x.receipt)) +
-    ' ₹' + inp(k + '.' + i + '.amt', x.amt, 'number') + ' <button data-del="' + k + '.' + i + '">நீக்கு</button></p>').join('') + '<button data-add="' + k + '">+ சேர்</button>';
-  h += rows('extra', 'கூடுதல் வரவு (வங்கியில் செலுத்தாதது)');
+  if (!d.openingSet) h += '<p>' + d.startTxt + ' ஆரம்ப இருப்பு (ஒருமுறை மட்டும்): <input type="number" id="ob" min="0" step="any" placeholder="0 அல்லது அதற்கு மேல்"></p>';
+  const opt = a => a.map(o => '<option value="' + o[0] + '">' + o[1] + '</option>').join('');
+  const left = Object.entries(d.left).map(([k, v]) => k + ': ₹' + Math.abs(v) + (v < 0 ? ' (வங்கியில் செலுத்தாதது)' : ' மீதம்')).join(' · ');
+  h += '<h3>ரசீதுப் பதிவு</h3><p><b>' + (left || 'மீதம் 0 ✓') + '</b></p>' +
+    d.vouchers.map(v => '<p>' + noText(v) + ' · ' + dmy(v.date) + ' · ' + headText(v) + '</p>').join('') +
+    '<p>தேதி <input type="date" id="rd"> <select id="rk">' + opt([['new', 'புதிய உறுப்பினர் (காப்பு ₹' + d.fee + ' + சந்தா ₹' + d.rate + ')'], ['old', 'பழைய உறுப்பினர் சந்தா (₹' + d.rate + ')'], ['other', 'பிற இனம்']]) + '</select></p>' +
+    '<p>உறுப்பினர் எண்ணிக்கை <input type="number" id="rn" min="1" max="100"> <label><input type="checkbox" id="rs"> அனைவருக்கும் ஒரே ரசீது</label></p>' +
+    '<p>பிற இனம் எனில்: <select id="rh">' + opt(d.heads.map(x => [x, x])) + '</select> தொகை <input type="number" id="ra" min="1"></p>' +
+    (d.nextNo ? '<p>அடுத்த ரசீது எண்: <b>' + d.nextNo + '</b></p>' : '<p>புதிய ரசீதுப் புத்தகத்தின் முதல் எண்: <input type="number" id="rb" min="1"></p>') +
+    '<p><button id="radd">+ ரசீது சேர்</button> <button id="rdel">கடைசி ரசீதை நீக்கு</button></p>';
   if (d.items.length) h += '<p>அலுவலகத் தொகை நூலகத்துக்குக் கிடைத்த தேதி: ' + inp('office', e.office, 'date') + '</p>';
   h += '<p>சில்லறைச் செலவினத் தனிப் பட்டியல் மூலம் தொகை பெறப்பட்டதா? <select data-p="separate">' +
     [['', 'தேர்வு செய்க'], ['no', 'இல்லை'], ['yes', 'ஆம்']].map(o => '<option value="' + o[0] + '"' + (e.separate === o[0] ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select></p>';
   if (e.separate === 'yes') h += rows('sep', 'தனிப் பட்டியல் (தேதி, இனம், தொகை)');
   $('form').innerHTML = h + '<p><button id="save">💾 சேமித்துப் பதிவேட்டைக் காட்டு</button></p>';
 }
-const ready = () => d.openingSet && d.receipts.every(r => { const s = e.rcpt[r.head] || {}; return s.receipt && s.date; }) &&
+const ready = () => d.openingSet && Object.values(d.left).every(v => v <= 0) && !d.earlierPending &&
   (!d.items.length || e.office) && (e.separate === 'no' || (e.separate === 'yes' && e.sep.length));
 function page() {
   const L = [['', 'ஆரம்ப இருப்பு', '', d.opening]], R = [];
-  d.receipts.forEach(r => {
-    const s = e.rcpt[r.head];
-    if (!s.earlier) L.push([dmy(s.date), r.head, s.receipt, r.amt]);
-    R.push([esc(r.bank), 'வங்கியில் செலுத்தியது – ' + r.head, r.amt]);
-  });
-  e.extra.forEach(x => L.push([dmy(x.date), x.head, x.receipt, x.amt]));
+  d.vouchers.forEach(v => L.push([dmy(v.date), headText(v), noText(v), Object.values(v.heads).reduce((a, b) => a + b, 0)]));
+  d.receipts.forEach(r => R.push([r.bank, 'வங்கியில் செலுத்தியது – ' + r.head, r.amt]));
   d.items.forEach(x => {
     const direct = x.head === 'நாளிதழ்கள்' || x.head.startsWith('கட்டட வாடகை');
     const date = dmy(direct ? d.bankDate : d.dates[x.head] || e.office), note = direct ? ' (வங்கிக் கணக்கில் நேரடியாகச் செலுத்தப்பட்டது)' : '';
@@ -108,6 +105,7 @@ $('year').onclick = async () => {
   try {
     for (let i = 3; i < 15; i++) {
       const dd = new Date(y, i, 1); if (dd > now) break;
+      if (dd < new Date(start.year, start.month - 1, 1)) continue;
       const my = String(dd.getMonth() + 1).padStart(2, '0') + '/' + dd.getFullYear();
       await load(my); if (ready()) html += page(); else miss.push(my);
     }
@@ -128,6 +126,19 @@ $('form').onchange = ev => {
 };
 $('form').onclick = async ev => {
   const b = ev.target, ob = $('ob') ? $('ob').value : null;
+  if (b.id === 'radd' || b.id === 'rdel') {
+    const keep = {office: e.office, separate: e.separate, sep: e.sep};
+    try {
+      if (b.id === 'radd') {
+        if (!d.openingSet) await rpc('saveCashMonth', [d.library, d.month, e, ob]);
+        await rpc('addCashReceipt', [d.library, d.month, {date: $('rd').value, kind: $('rk').value, count: $('rn').value,
+          single: $('rs').checked, head: $('rh').value, amt: $('ra').value, start: $('rb') ? $('rb').value : null}]);
+      } else if (confirm('கடைசியாகப் பதிவு செய்த ரசீதை நீக்கவா?')) await rpc('deleteLastCashReceipt', [d.library]);
+      else return;
+      await month1(); Object.assign(e, keep); form();
+    } catch (x) { alert(x.message); }
+    return;
+  }
   if (b.dataset.add) e[b.dataset.add].push({date: '', head: b.dataset.add === 'sep' ? EXP[0] : '', receipt: '', amt: ''});
   else if (b.dataset.del) { const k = b.dataset.del.split('.'); e[k[0]].splice(k[1], 1); }
   else if (b.id === 'save') {
@@ -150,6 +161,16 @@ $('pdf').onclick = async () => {
     p.save('Cashbook.pdf');
   } catch (x) { say('PDF பிழை: ' + x.message); }
 };
+let start = {year: 2026, month: 4};
+rpc('getCashStart', []).then(r => { start = r; if (ADMIN) { $('sm').value = r.month; $('sy').value = r.year; } });
+if (ADMIN) {
+  ['ஜனவரி', 'பிப்ரவரி', 'மார்ச்', 'ஏப்ரல்', 'மே', 'ஜூன்', 'ஜூலை', 'ஆகஸ்ட்', 'செப்டம்பர்', 'அக்டோபர்', 'நவம்பர்', 'டிசம்பர்'].forEach((t, i) => $('sm').add(new Option(t, i + 1)));
+  for (let y = 2024; y <= new Date().getFullYear() + 1; y++) $('sy').add(new Option(y, y));
+  $('ssave').onclick = async () => {
+    if (!confirm('ஆரம்பக் காலத்தை மாற்றவா? அனைத்து நூலகங்களுக்கும் பொருந்தும்.')) return;
+    try { const r = await rpc('saveCashStart', [$('sy').value, $('sm').value]); start = {year: Number($('sy').value), month: Number($('sm').value)}; reset(); say(r.message); } catch (x) { alert(x.message); }
+  };
+}
 const n = new Date(); for (let y = n.getFullYear() - (n.getMonth() < 3 ? 1 : 0); y >= 2024; y--) $('fy').add(new Option(y + '-' + (y + 1), y));
 if (ADMIN) fetch('/admin/api/libraries').then(r => r.json()).then(j => (j.rows || []).forEach(l => $('libs').appendChild(new Option(l.name))));
 </script></body></html>

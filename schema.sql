@@ -534,3 +534,6 @@ CREATE TABLE IF NOT EXISTS bank_credit_dates (month_year TEXT PRIMARY KEY, credi
 CREATE TABLE IF NOT EXISTS cash_opening (library_name TEXT PRIMARY KEY, amount NUMERIC(14,2) NOT NULL);
 CREATE TABLE IF NOT EXISTS cash_entries (library_name TEXT NOT NULL, month_year TEXT NOT NULL, data JSONB NOT NULL,
   PRIMARY KEY (library_name, month_year));
+CREATE TABLE IF NOT EXISTS cash_receipts (id SERIAL PRIMARY KEY, library_name TEXT NOT NULL, month_year TEXT NOT NULL,
+  rdate DATE NOT NULL, first_no INTEGER NOT NULL, last_no INTEGER NOT NULL, heads JSONB NOT NULL);
+CREATE TABLE IF NOT EXISTS cash_settings (id INTEGER PRIMARY KEY, start_month TEXT NOT NULL);

@@ -2760,6 +2760,9 @@ def admin_library_reports_page():
 @rpc
 def getDisbursementRegister(libraryName, monthYear):
     name, my = str(libraryName or "").strip(), str(monthYear or "").strip()
+    early = _before_start(my)
+    if early:
+        return early
     v, err = _voucher_data(name, my)
     if err:
         return err
@@ -2822,6 +2825,42 @@ def disbursement_page():
 # ------------------------------------------------------------------
 #  7. மாதிரி ரொக்கப் பதிவேடு (ஏப்ரல் 2024 முதல்)
 # ------------------------------------------------------------------
+def _cash_start():
+    """Admin நிர்ணயித்த ஆரம்பக் காலம் (ஆண்டு, மாதம்). நிர்ணயிக்காவிடில் ஏப்ரல் 2026."""
+    r = db.fetch_one("SELECT start_month FROM cash_settings WHERE id = 1")
+    k = r["start_month"] if r else "04/2026"
+    return int(k[3:]), int(k[:2])
+
+
+def _before_start(my):
+    y, m = _cash_start()
+    try:
+        early = (int(my[3:]), int(my[:2])) < (y, m)
+    except ValueError:
+        return None
+    return {"success": False, "message": "பதிவேடு %02d/%d முதல் மட்டுமே." % (m, y)} if early else None
+
+
+@rpc
+def getCashStart():
+    y, m = _cash_start()
+    return {"success": True, "year": y, "month": m}
+
+
+@rpc
+def saveCashStart(year, month):
+    try:
+        d = dt.date(int(year), int(month), 1)
+    except (ValueError, TypeError):
+        return {"success": False, "message": "மாதம், ஆண்டைத் தேர்ந்தெடுக்கவும்."}
+    db.execute("INSERT INTO cash_settings (id, start_month) VALUES (1, %s) "
+               "ON CONFLICT (id) DO UPDATE SET start_month = EXCLUDED.start_month", (d.strftime("%m/%Y"),))
+    return {"success": True, "message": "ஆரம்பக் காலம் சேமிக்கப்பட்டது."}
+
+
+ADMIN_ONLY.add("saveCashStart")
+
+
 def _cash_receipts(name, months):
     out = {}
     for r in db.fetch_all("SELECT * FROM library_receipts WHERE library_name = %s AND status = 'approved' "
@@ -2839,25 +2878,54 @@ def getCashMonth(libraryName, monthYear):
         dt.date(y, m, 1)
     except ValueError:
         return {"success": False, "message": "மாதத்தைத் தேர்ந்தெடுக்கவும்."}
-    if not name or (y, m) < (2024, 4):
-        return {"success": False, "message": "நூலகம், ஏப்ரல் 2024 அல்லது அதன் பிந்தைய மாதம் தேவை."}
+    if not name:
+        return {"success": False, "message": "நூலகத்தைத் தேர்ந்தெடுக்கவும்."}
+    early = _before_start(my)
+    if early:
+        return early
     op = db.fetch_one("SELECT amount FROM cash_opening WHERE library_name = %s", (name,))
     saved = {r["month_year"]: r["data"] for r in db.fetch_all(
         "SELECT month_year, data FROM cash_entries WHERE library_name = %s", (name,))}
-    before = [k for k in saved if (int(k[3:]), int(k[:2])) < (y, m)]
-    rec = _cash_receipts(name, before + [my])
-    # இருப்பு = ஆரம்பம் + கூடுதல் வரவு (வங்கியில் செலுத்தாதது) − முன்பே வரவு வைத்து இப்போது செலுத்தியது
-    # (அலுவலகத் தொகை, செலவு, அன்றே செலுத்திய வரவு ஆகியவை இருபக்கமும் சமன்)
+    months, (yy, mm) = [], _cash_start()
+    while (yy, mm) <= (y, m):
+        months.append("%02d/%d" % (mm, yy))
+        yy, mm = (yy + 1, 1) if mm == 12 else (yy, mm + 1)
+    rec = _cash_receipts(name, months)
+    rows = db.fetch_all("SELECT id, month_year, to_char(rdate, 'YYYY-MM-DD') AS date, first_no, last_no, heads "
+                        "FROM cash_receipts WHERE library_name = %s ORDER BY id", (name,))
+    key = lambda k: (int(k[3:]), int(k[:2]))
+    rows = [x for x in rows if key(x["month_year"]) >= _cash_start()]
     bal = float(op["amount"]) if op else 0.0
-    for k in before:
-        e = saved[k]
-        bal += sum(float(x["amt"]) for x in e.get("extra", []))
-        bal -= sum(r["amt"] for r in rec.get(k, []) if e.get("rcpt", {}).get(r["head"], {}).get("earlier"))
+    left, prev_left = {}, {}
+    for k in months:
+        if k == my:
+            prev_left = dict(left)
+        for r in rec.get(k, []):
+            left[r["head"]] = left.get(r["head"], 0) + r["amt"]
+            if k != my:
+                bal -= r["amt"]
+    for x in rows:
+        if key(x["month_year"]) <= (y, m):
+            for h, a in x["heads"].items():
+                left[h] = left.get(h, 0) - a
+                if x["month_year"] != my:
+                    prev_left[h] = prev_left.get(h, 0) - a
+                    bal += a
+    last = rows[-1] if rows else None
+    stat = db.fetch_one("SELECT fee FROM library_stats_base WHERE library_name = %s", (name,))
     v, _ = _voucher_data(name, my)
     bank = db.fetch_one("SELECT to_char(credit_date, 'YYYY-MM-DD') AS d FROM bank_credit_dates WHERE month_year = %s", (my,))
     dis = db.fetch_one("SELECT dates FROM disbursement_register WHERE library_name = %s AND month_year = %s", (name, my))
-    return {"success": True, "library": name, "month": my, "openingSet": bool(op), "opening": round(bal, 2),
+    return {"success": True, "library": name, "month": my, "startTxt": "%02d/%d" % _cash_start()[::-1], "openingSet": bool(op), "opening": round(bal, 2),
             "receipts": rec.get(my, []), "entry": saved.get(my, {}),
+            "heads": [t for t, _ in RECEIPT_YEAR_COLS],
+            "vouchers": [x for x in rows if x["month_year"] == my],
+            "left": {h: round(a, 2) for h, a in left.items() if round(a, 2)},
+            "earlierPending": any(round(a, 2) > 0 for a in prev_left.values()),
+            "later": any(key(x["month_year"]) > (y, m) for x in rows),
+            "nextNo": last["last_no"] + 1 if last and last["last_no"] % 100 else None,
+            "lastDate": last["date"] if last else "",
+            "fee": float((stat or {}).get("fee") or 0), "rate": 10 if "மாவட்ட மைய" in name else 5,
             "items": [{"head": i["head"], "amt": i["amt"]} for i in v["items"]] if v and v["approved"] else [],
             "bankDate": (bank or {}).get("d", ""), "dates": (dis or {}).get("dates", {})}
 
@@ -2896,6 +2964,10 @@ def resetCash(libraryName, what, monthYear=""):
     if what == "opening" and name:
         db.execute("DELETE FROM cash_opening WHERE library_name = %s", (name,))
     elif what == "month" and name and my:
+        cur = getCashMonth(name, my)
+        if cur.get("later"):
+            return {"success": False, "message": "பிந்தைய மாதங்களின் பதிவை முதலில் அழிக்கவும்."}
+        db.execute("DELETE FROM cash_receipts WHERE library_name = %s AND month_year = %s", (name, my))
         db.execute("DELETE FROM cash_entries WHERE library_name = %s AND month_year = %s", (name, my))
     else:
         return {"success": False, "message": "நூலகம், மாதத்தைத் தேர்ந்தெடுக்கவும்."}
@@ -2903,6 +2975,61 @@ def resetCash(libraryName, what, monthYear=""):
 
 
 ADMIN_ONLY.add("resetCash")
+
+
+@rpc
+def addCashReceipt(libraryName, monthYear, r):
+    cur = getCashMonth(libraryName, monthYear)
+    if not cur["success"]:
+        return cur
+    fail = lambda t: {"success": False, "message": t}
+    if cur["later"]:
+        return fail("பிந்தைய மாதத்தில் ரசீதுகள் உள்ளன. இந்த மாதத்தில் சேர்க்க முடியாது.")
+    if cur["earlierPending"]:
+        return fail("முந்தைய மாதங்களின் மீதத் தொகைக்கு முதலில் ரசீது பதிவு செய்யவும்.")
+    try:
+        date = dt.date.fromisoformat(r["date"]).isoformat()
+        kind, one = r["kind"], bool(r.get("single"))
+        if kind == "other":
+            head, amt = str(r["head"]), round(float(r["amt"]), 2)
+            if head not in [t for t, _ in RECEIPT_YEAR_COLS] or not 0 < amt < 1e7:
+                raise ValueError
+            heads, count = {head: amt}, 1
+        else:
+            n = int(r["count"])
+            if not 0 < n <= 100 or kind not in ("new", "old"):
+                raise ValueError
+            heads = {"சந்தாத் தொகை": n * cur["rate"]}
+            if kind == "new":
+                if cur["fee"] <= 0:
+                    return fail("இந்த நூலகத்தின் காப்புத் தொகைக் கட்டணம் பதிவில் இல்லை.")
+                heads["காப்புத் தொகை"] = n * cur["fee"]
+            count = 1 if one else n
+        first = cur["nextNo"] or int(r["start"])
+        if first <= 0:
+            raise ValueError
+    except (ValueError, TypeError, KeyError):
+        return fail("தேதி, எண்ணிக்கை / தொகை, முதல் ரசீது எண்ணைச் சரியாக நிரப்பவும்.")
+    if date < cur["lastDate"]:
+        return fail("முந்தைய ரசீதின் தேதிக்கு முன் தேதி இருக்கக் கூடாது.")
+    end = first + count - 1
+    book_end = ((first - 1) // 100 + 1) * 100
+    if end > book_end:
+        return fail("இந்தப் புத்தகத்தில் %d ரசீதுகள் மட்டுமே உள்ளன. அவற்றை முதலில் பதிவு செய்யவும்." % (book_end - first + 1))
+    if db.fetch_one("SELECT 1 FROM cash_receipts WHERE library_name = %s AND first_no <= %s AND last_no >= %s",
+                    (cur["library"], end, first)):
+        return fail("இந்த ரசீது எண் ஏற்கனவே பதிவாகியுள்ளது.")
+    db.execute("INSERT INTO cash_receipts (library_name, month_year, rdate, first_no, last_no, heads) "
+               "VALUES (%s, %s, %s, %s, %s, %s)",
+               (cur["library"], cur["month"], date, first, end, json.dumps(heads, ensure_ascii=False)))
+    return {"success": True, "message": "ரசீது சேர்க்கப்பட்டது."}
+
+
+@rpc
+def deleteLastCashReceipt(libraryName):
+    db.execute("DELETE FROM cash_receipts WHERE id = (SELECT max(id) FROM cash_receipts WHERE library_name = %s)",
+               (str(libraryName or "").strip(),))
+    return {"success": True, "message": "கடைசி ரசீது நீக்கப்பட்டது."}
 
 
 @app.get("/cashbook")
