@@ -46,7 +46,6 @@ function form() {
   const opt = a => a.map(o => '<option value="' + o[0] + '">' + o[1] + '</option>').join('');
   h += '<h3>' + d.month + ' மாதத்திற்கு உரிய தொகை (வங்கிப் பாஸ்புத்தகப்படி, நூலகர் பதிவு செய்த வரவின விவரம்)</h3>' + compare();
   if (d.pendingApproval) h += '<p class="bad">₹' + money(d.pendingApproval) + ' வரவினப் பதிவு Admin ஒப்புதலுக்கு நிலுவையில் உள்ளது. ஒப்புதலுக்குப் பின்னரே பதிவேடு தயாராகும்.</p>';
-  h += '<h3>இதற்குண்டான ரசீதுப் பதிவுகளைச் செய்யுங்கள்</h3>';
   if (d.vouchers.length) h += table(['தேதி', 'ரசீது எண்', 'இனம்', 'தொகை ₹'], d.vouchers.flatMap(v => Object.entries(v.heads).map(([k, x]) => [dmy(v.date), noText(v), k, money(x)])));
   if (!draft.length && !Object.values(d.left).some(v => v > 0)) h += '<p class="ok">ரசீதுகள் வரவினப் பதிவின்போதே பதிவாகிவிட்டன. இங்கு ரசீது எண் பதிவு செய்யத் தேவையில்லை.</p>';
   else { h += '<fieldset><legend>ரசீது எண் ' + (d.nextNo || '(புதிய புத்தகம்)') + '</legend>';
@@ -149,7 +148,7 @@ async function load(my) {
 function reset() { $('check').hidden = $('form').hidden = $('pages').hidden = $('pdf').hidden = true; $('pages').innerHTML = ''; say(''); }
 function show(html, summary) {
   $('pages').innerHTML = html; $('pages').hidden = $('pdf').hidden = !html;
-  $('check').hidden = !html; $('pdf').disabled = true;
+  $('check').hidden = !html;
   if (html) $('check').innerHTML = '<h3>சரிபார்ப்பு: ரொக்கப் பதிவேடு – வரவினப் பதிவு ஒப்பீடு</h3>' + summary +
     '<p><label><input type="checkbox" id="ok"> ஒப்பிட்டுப் பார்த்தேன்; சரியாக உள்ளது.</label></p>';
 }
@@ -184,7 +183,6 @@ $('year').onclick = async () => {
   } catch (x) { say(x.message); }
 };
 $('lib').oninput = $('m').onchange = () => { draft = []; asking = false; rdate = rstart = ''; reset(); };
-$('check').onchange = ev => { if (ev.target.id === 'ok') $('pdf').disabled = !ev.target.checked; };
 $('lib').value = new URLSearchParams(location.search).get('lib') || '';
 if (!ADMIN) $('lib').readOnly = true;
 $('form').onchange = ev => {
@@ -238,6 +236,7 @@ $('form').onclick = async ev => {
   form(); if (ob) $('ob').value = ob;
 };
 $('pdf').onclick = async () => {
+  if (!$('ok').checked) { alert('முதலில் "ஒப்பிட்டுப் பார்த்தேன்; சரியாக உள்ளது" என்பதில் டிக் செய்யவும்.'); $('ok').scrollIntoView({block: 'center'}); return; }
   try {
     await document.fonts.ready;
     const p = new window.jspdf.jsPDF({unit: 'mm', format: 'a4', orientation: 'landscape'});

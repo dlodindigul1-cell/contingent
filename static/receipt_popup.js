@@ -32,15 +32,31 @@ function rcTaken(series, no) {
     rcList.some(r => r.series === series && r.no === no);
 }
 
+/* உலாவியின் பாப்-அப்புக்குப் பதில் தனி அட்டை */
+function rcCard(body, ok, cancel) {
+  if (rcEl('rcCard')) rcEl('rcCard').remove();
+  const box = document.createElement('div'); box.id = 'rcCard';
+  box.style.cssText = 'position:fixed;inset:0;z-index:100001;background:rgba(15,23,42,.6);display:flex;align-items:center;justify-content:center;padding:16px;';
+  const btn = (id, t, color) => '<button type="button" id="' + id + '" style="flex:1;margin:0;padding:12px;border:0;border-radius:8px;color:#fff;font-weight:700;background:' + color + '">' + t + '</button>';
+  box.innerHTML = '<div role="dialog" aria-modal="true" style="background:#fff;color:#0f172a;width:100%;max-width:420px;max-height:90vh;overflow:auto;border-radius:14px;border-top:6px solid #174a78;padding:20px;text-align:center;box-shadow:0 10px 40px rgba(0,0,0,.35)">' +
+    '<div style="font-size:18px;font-weight:700;line-height:1.7;margin-bottom:16px">' + body + '</div><div style="display:flex;gap:10px">' +
+    (ok ? btn('rcCardNo', 'இல்லை', '#64748b') + btn('rcCardOk', 'ஆம், சரி', '#16a34a') : btn('rcCardNo', 'சரி', '#174a78')) + '</div></div>';
+  document.body.appendChild(box);
+  rcEl('rcCardNo').onclick = () => { box.remove(); if (cancel) cancel(); };
+  if (ok) rcEl('rcCardOk').onclick = () => { const vals = [...box.querySelectorAll('input')].map(i => i.value.trim()); box.remove(); ok(vals); };
+  rcEl(ok ? 'rcCardOk' : 'rcCardNo').focus();
+}
+const rcTell = msg => rcCard(String(msg));
+
 function rcCall(name, args, ok) {
-  const run = google.script.run.withSuccessHandler(ok).withFailureHandler(e => alert('சர்வர் பிழை: ' + e.message));
+  const run = google.script.run.withSuccessHandler(ok).withFailureHandler(e => rcTell('சர்வர் பிழை: ' + e.message));
   run[name](...args);
 }
 
 function rcLoad(done) {
   const lib = selectedLib, month = confirmedUpis.length ? confirmedUpis[0].month : '';
   rcCall('getReceiptNumberInfo', [lib, month], res => {
-    if (!res.success) return alert(res.message);
+    if (!res.success) return rcTell(res.message);
     rcInfo = res; rcLib = lib; window.rcptHasStats = res.hasStats;
     if (done) done();
   });
@@ -160,9 +176,10 @@ function rcRender() {
 
 function rcShowNo() {
   const series = document.querySelector('input[name=rcKind]:checked').value, next = rcNext(series), inp = rcEl('rcNo');
-  inp.value = next || '';
+  const used = rcInfo.receipts.filter(r => r.series === series).map(r => r.last_no).concat(rcList.filter(r => r.series === series).map(r => r.no));
+  inp.value = next || (used.length ? Math.max(...used) + 1 : '');
   inp.readOnly = !!next;
-  inp.placeholder = next ? '' : 'புத்தகத்தின் முதல் எண்';
+  inp.placeholder = next ? '' : 'ரசீது எண்ணை உள்ளிடவும்';
 }
 
 /* மடங்கு எச்சரிக்கை (உடனுக்குடன்), கூடுதல், டிராப்டவுன் காட்டுதல் / மறைத்தல் */
@@ -190,7 +207,7 @@ function rcBuild(heads) {
   const st = rcStep, out = [], keep = rcList.length;
   for (let i = 0; i < st.count; i++) {
     const no = !i ? st.no : rcNext(st.series);
-    if (!no) { alert('புத்தகம் முடிந்தது. மீதி ரசீதுகளை அடுத்த புத்தகத்தின் எண்ணுடன் பதிவு செய்யவும்.'); break; }
+    if (!no) { rcTell('புத்தகம் முடிந்தது. மீதி ரசீதுகளை அடுத்த புத்தகத்தின் எண்ணுடன் பதிவு செய்யவும்.'); break; }
     const r = {series: st.series, no: no, date: st.date, heads: Object.assign({}, heads)};
     out.push(r); rcList.push(r);
   }
@@ -217,23 +234,25 @@ function rcBind() {
   }
   on('rcNextBtn', 'onclick', () => {
     const series = document.querySelector('input[name=rcKind]:checked').value, no = Number(rcEl('rcNo').value);
-    if (!Number.isInteger(no) || no <= 0) return alert('ரசீது எண்ணை உள்ளிடவும்.');
-    if (rcTaken(series, no)) return alert('ரசீது எண் ' + no + ' ஏற்கனவே பதிவாகியுள்ளது.');
+    if (!Number.isInteger(no) || no <= 0) return rcTell('ரசீது எண்ணை உள்ளிடவும்.');
+    if (rcTaken(series, no)) return rcTell('ரசீது எண் ' + no + ' ஏற்கனவே பதிவாகியுள்ளது.');
     const date = rcEl('rcDate').value, total = Number(rcEl('rcTotal').value);
-    if (!date || date > rcInfo.today) return alert('ரசீது நாளைச் சரியாகத் தேர்ந்தெடுக்கவும்.');
-    if (!Number.isInteger(total) || total <= 0) return alert('ரசீது தொகையை முழு ரூபாயில் உள்ளிடவும்.');
-    if (total > rcLeft()) return alert('ரசீதுத் தொகை மீதத் தொகை ₹' + rcLeft() + '-ஐ விட அதிகம்.');
-    if (!confirm('ரசீது எண் ' + no + ', நாள் ' + rcDmy(date) + ', தொகை ₹' + total + ' — சரியா?')) return;
-    const old = rcStep || {rows: [], count: 1};
-    go({series: series, no: no, date: date, total: total, max: rcLeft(), rows: old.rows, count: old.count, ok: true});
+    if (!date || date > rcInfo.today) return rcTell('ரசீது நாளைச் சரியாகத் தேர்ந்தெடுக்கவும்.');
+    if (!Number.isInteger(total) || total <= 0) return rcTell('ரசீது தொகையை முழு ரூபாயில் உள்ளிடவும்.');
+    if (total > rcLeft()) return rcTell('ரசீதுத் தொகை மீதத் தொகை ₹' + rcLeft() + '-ஐ விட அதிகம்.');
+    const last = Math.max(0, ...rcInfo.receipts.filter(r => r.series === series).map(r => r.last_no), ...rcList.filter(r => r.series === series).map(r => r.no));
+    const skip = !rcNext(series) && last && no !== last + 1 ? '<br><span style="color:#b91c1c">கவனம்: கடைசி எண் ' + last + '. அடுத்த எண் ' + (last + 1) + ' அல்ல.</span>' : '';
+    rcCard('ரசீது எண்: ' + no + '<br>நாள்: ' + rcDmy(date) + '<br>தொகை: ₹' + total + '<br>சரியா?' + skip, () => {
+      const old = rcStep || {rows: [], count: 1};
+      go({series: series, no: no, date: date, total: total, max: rcLeft(), rows: old.rows, count: old.count, ok: true});
+    });
   });
   on('rcBack', 'onclick', () => { rcStep.ok = false; rcRender(); });
   const amount = () => {
     const t = Number(rcEl('rcTotal').value);
-    if (!Number.isInteger(t) || t <= 0) return alert('ரசீதின் மொத்தத் தொகையை முழு ரூபாயில் உள்ளிடவும்.');
-    if (t > rcStep.max) return alert('ரசீதுத் தொகை மீதத் தொகை ₹' + rcStep.max + '-ஐ விட அதிகம்.');
-    if (!confirm('ரசீது எண் ' + rcStep.no + '-க்கு ₹' + t + ' சரியா?')) return;
-    rcStep.total = t; rcStep.ok = true; rcRender();
+    if (!Number.isInteger(t) || t <= 0) return rcTell('ரசீதின் மொத்தத் தொகையை முழு ரூபாயில் உள்ளிடவும்.');
+    if (t > rcStep.max) return rcTell('ரசீதுத் தொகை மீதத் தொகை ₹' + rcStep.max + '-ஐ விட அதிகம்.');
+    rcCard('ரசீது எண் ' + rcStep.no + '-க்கு ₹' + t + ' சரியா?', () => { rcStep.total = t; rcStep.ok = true; rcRender(); });
   };
   on('rcAmt', 'onclick', amount);
   if (rcStep && rcStep.editing && !rcStep.ok) on('rcTotal', 'onkeydown', e => { if (e.key === 'Enter') { e.preventDefault(); amount(); } });
@@ -250,28 +269,28 @@ function rcBind() {
   if (rcEl('rcCheck')) rcCheckSum();
   on('rcSave', 'onclick', () => {
     const st = rcStep, heads = st.series === 'L' ? {lateFee: st.total} : rcVals();
-    if (!st.date || st.date > rcInfo.today) return alert('ரசீது நாளைச் சரியாகத் தேர்ந்தெடுக்கவும்.');
-    if (rcSum(heads) !== st.total) return alert('விவரங்களின் கூடுதல் ரசீதுத் தொகையுடன் பொருந்தவில்லை.');
+    if (!st.date || st.date > rcInfo.today) return rcTell('ரசீது நாளைச் சரியாகத் தேர்ந்தெடுக்கவும்.');
+    if (rcSum(heads) !== st.total) return rcTell('விவரங்களின் கூடுதல் ரசீதுத் தொகையுடன் பொருந்தவில்லை.');
     if (st.editing) {
-      if (!confirm('ரசீது எண் ' + st.no + ' திருத்தத்தைச் சேமிக்கலாமா?')) return;
-      if (st.savedId) return rcCall('editSavedReceipt', [rcLib, st.savedId, st.date, heads], r => { alert(r.message); if (r.success) { rcStep = null; rcLoad(rcRender); } });
-      Object.assign(rcList[st.idx], {date: st.date, heads: heads});
-      rcStep = null; rcApply(); return rcRender();
+      return rcCard('ரசீது எண் ' + st.no + ' திருத்தத்தைச் சேமிக்கலாமா?', () => {
+        if (st.savedId) return rcCall('editSavedReceipt', [rcLib, st.savedId, st.date, heads], r => { if (r.success) { rcStep = null; rcLoad(rcRender); } rcTell(r.message); });
+        Object.assign(rcList[st.idx], {date: st.date, heads: heads});
+        rcStep = null; rcApply(); rcRender();
+      });
     }
-    if (!Number.isInteger(st.count) || st.count < 1 || st.count > 100) return alert('ரசீதுகளின் எண்ணிக்கை 1 முதல் 100 வரை.');
-    if (st.total * st.count > rcLeft()) return alert(st.count + ' ரசீதுகளுக்கு ₹' + st.total * st.count + ' தேவை; மீதத் தொகை ₹' + rcLeft() + ' மட்டுமே.');
+    if (!Number.isInteger(st.count) || st.count < 1 || st.count > 100) return rcTell('ரசீதுகளின் எண்ணிக்கை 1 முதல் 100 வரை.');
+    if (st.total * st.count > rcLeft()) return rcTell(st.count + ' ரசீதுகளுக்கு ₹' + st.total * st.count + ' தேவை; மீதத் தொகை ₹' + rcLeft() + ' மட்டுமே.');
     st.preview = rcBuild(heads); rcRender();
   });
   on('rcNo2', 'onclick', () => { rcStep.preview = null; rcRender(); });
   on('rcYes', 'onclick', () => { rcList.push(...rcStep.preview); rcStep = null; rcApply(); rcRender(); });
-  on('rcFix', 'onclick', () => { if (confirm('தவறான ரசீது திருத்தம் செய்ய வேண்டுமா?')) go({pick: true, ok: true}); });
+  on('rcFix', 'onclick', () => rcCard('தவறான ரசீது திருத்தம் செய்ய வேண்டுமா?', () => go({pick: true, ok: true})));
   on('rcPick', 'onchange', e => { if (e.target.value) rcStartEdit(e.target.value); });
   on('rcCancel', 'onclick', () => go(null));
   on('rcNoReq', 'onclick', () => {
-    const no = prompt('ரசீது எண் ' + rcStep.no + ' — சரியான புதிய எண்:');
-    if (!no) return;
-    const why = prompt('எண் மாற்றக் காரணம்:');
-    if (why) rcCall('requestReceiptNoChange', [rcLib, rcStep.savedId, no, why], r => alert(r.message));
+    const f = (t, type) => '<label style="display:block;text-align:left">' + t + '<input type="' + type + '" style="' + RC_FIELD + '"></label>';
+    rcCard('ரசீது எண் ' + rcStep.no + ' — எண் மாற்றக் கோரிக்கை' + f('சரியான புதிய எண்', 'number') + f('காரணம்', 'text'),
+      ([no, why]) => rcCall('requestReceiptNoChange', [rcLib, rcStep.savedId, no, why], r => rcTell(r.message)));
   });
   on('rcPop', 'onclick', () => { rcList.pop(); rcApply(); rcRender(); });
   on('rcClose', 'onclick', () => { rcStep = null; rcEl('rcModal').remove(); rcApply(); });
@@ -296,10 +315,10 @@ updateDetailsVisibility = function () {
 function rcUndoLast() {
   const lib = selectedLib;
   rcCall('getReceiptNumberInfo', [lib, ''], res => {
-    if (!res.success) return alert(res.message);
+    if (!res.success) return rcTell(res.message);
     const u = res.undo;
-    if (!u) return alert('ரத்து செய்யக்கூடிய நிலுவைப் பதிவு இல்லை.');
+    if (!u) return rcTell('ரத்து செய்யக்கூடிய நிலுவைப் பதிவு இல்லை.');
     if (!confirm(u.month + ' மாதக் கடைசிப் பதிவு (ரசீது ' + u.numbers + ', ₹' + u.amount + ') ரத்து செய்யப்படும். தொடரவா?')) return;
-    rcCall('undoReceiptEntry', [lib, u.month], r => { alert(r.message); if (r.success) { confirmedUpis = []; bankAmount = 0; rcptReset(); renderConfirmedUpis(); updateDetailsVisibility(); } });
+    rcCall('undoReceiptEntry', [lib, u.month], r => { rcTell(r.message); if (r.success) { confirmedUpis = []; bankAmount = 0; rcptReset(); renderConfirmedUpis(); updateDetailsVisibility(); } });
   });
 }
