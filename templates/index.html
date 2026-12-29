@@ -5165,5 +5165,28 @@ window.addEventListener('load', function () {
   } catch (e) { console.error(e); }
 });
 </script>
+<script>
+/* நூலக வகைக்கு ஒரு நிறம்: வகைப் பட்டியல், நூலகப் பெயர்கள் */
+(function(){
+  const COLORS = ['#b71c1c','#0d47a1','#1b5e20','#6a1b9a','#b45309','#00695c','#ad1457','#5d4037'];
+  const type = document.getElementById('typeSelect');
+  const colorOf = () => { const i = [...type.options].filter(o => o.value).findIndex(o => o.value === type.value);
+                          return i < 0 ? '' : COLORS[i % COLORS.length]; };
+  const tint = (el, c) => { if (!el) return; el.style.setProperty('color', c, 'important'); el.style.fontWeight = c ? 'bold' : ''; };
+  function paint(){
+    [...type.options].filter(o => o.value).forEach((o, i) => tint(o, COLORS[i % COLORS.length]));
+    const c = colorOf();
+    tint(type, c);
+    const lib = document.getElementById('libSelect');
+    if (lib){ tint(lib, c); [...lib.options].forEach(o => tint(o, o.value ? c : '#333')); }
+    tint(document.getElementById('libNameDisplay'), c);
+  }
+  type.addEventListener('change', paint);
+  const mo = new MutationObserver(paint);
+  ['typeSelect','librariesDiv','libNameDisplay'].forEach(id => {
+    const el = document.getElementById(id); if (el) mo.observe(el, {childList: true, subtree: true}); });
+  paint();
+})();
+</script>
 </body>
 </html>
