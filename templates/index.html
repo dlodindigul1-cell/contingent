@@ -765,15 +765,31 @@ table{max-width:100%}
       .acc.reg>summary{background:#fbf0e6;color:#92400e;border-color:#ecd3bb}
       .pickCard{display:none;margin:8px 0;padding:14px;background:#fff8e1;border:1px solid #f0d58a;border-left:5px solid #d99a00;border-radius:8px;color:#8a4b00;font-weight:700;line-height:1.6;text-align:center}
     </style>
-<details class="acc" id="accEntry"><summary>பதிவு செய்தல் <small id="entryState"></small></summary>
-    <button type="button" onclick="pickEntry('pickCont')">1. சில்லறை செலவினப் பட்டியல்</button>
+<style>
+.ddHead{margin:18px 4px 6px;font-size:19px;font-weight:800;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.ddHead small{font-size:12.5px}
+.t1{color:#6d28d9}.t2{color:#047857}.t3{color:#be185d}.t4{color:#92400e}
+.ddRow{display:flex;align-items:center;gap:8px}
+.ddRow .ic3d{width:48px;height:48px;flex:none;filter:drop-shadow(0 4px 4px rgba(0,0,0,.28))}
+.ddRow .dd,.ddRow button.c3{flex:1;min-width:0;width:auto!important;margin:0!important;min-height:52px;border-radius:10px!important;font:inherit;font-weight:800;text-align:center;cursor:pointer}
+.ddRow .dd{padding:10px!important;text-align-last:center;border:2px solid!important}
+.dd.c1{background:#f1eafe!important;color:#5b21b6!important;border-color:#c4b0f5!important}
+.dd.c2{background:#e3f6ee!important;color:#046c4e!important;border-color:#9fd8c0!important}
+.dd.c4{background:#fbefe2!important;color:#8a3b0c!important;border-color:#e8c49c!important}
+.dd option{background:#fff;color:#111}
+.ddRow button.c3{background:#fce8f1!important;color:#9d174d!important;border:2px solid #f1a9c9!important;box-shadow:none!important}
+.ddRun button{display:none}
+@media(max-width:420px){.ddRow .ic3d{width:34px;height:34px}}
+</style>
+<div class="ddHead t1">பதிவு செய்தல் <small id="entryState"></small></div>
+<div class="ddRow"><img class="ic3d" src="/static/icons/1f4dd.webp" alt=""><select class="dd c1" id="dd_entry" aria-label="entry"><option value="">-- தேர்ந்தெடுக்கவும் --</option><option value="pickCont">1. சில்லறை செலவினப் பட்டியல்</option><option value="pickRcpt">2. நூலக வரவினங்கள்</option></select><img class="ic3d" src="/static/icons/1f4b0.webp" alt=""></div>
+
     <div class="pickCard" id="pickCont">📢 சில்லறைச் செலவினப் பதிவை ஒவ்வொரு மாதமும் 16 ஆம் தேதி முதல் 20 ஆம் தேதி வரை மட்டுமே பதிவு செய்ய இயலும்.
     <button id="contingentBtn" onclick="handleContingentClick()" style="position:relative;">தொடர்க ➜</button></div>
-    <button type="button" onclick="pickEntry('pickRcpt')" style="background:#a64dff;color:white;">2. நூலக வரவினங்கள்</button>
     <div class="pickCard" id="pickRcpt"><span id="rcptScrollTxt">📢 நூலக வரவினப் பதிவுக் காலத்தை நிர்வாகி அறிவிப்பார்.</span>
     <button id="receiptBtn" onclick="handleReceiptClick()" style="background:#a64dff; color:white; position:relative;">தொடர்க ➜</button></div>
 <div id="receiptWindowCard" role="alert"></div>
-</details>
+
 <div id="adminNewsBtnWrap" style="display:none;">
   <button onclick="go(6,'நாளிதழ் மேலாண்மை')" style="background:#7c3aed; color:white;">🛠 நாளிதழ் மேலாண்மை (Admin)</button>
   <button onclick="location.href='/admin/import'" style="background:#0f766e; color:white;">📥 தரவு இறக்கம் — CSV Upload (Admin)</button>
@@ -799,19 +815,17 @@ table{max-width:100%}
   </div>
 </div>
 
-    <details class="acc rep" id="accReports"><summary>அறிக்கைகள்</summary>
-    <button onclick="openApprovedExpenseMail(this)" style="background:#ff9800;"> 1. அனுமதிக்கப்பட்ட சில்லறைச் செலவினம்</button>
-    <button onclick="openReceiptAcknowledgement(this)" style="background:#10b981;"> 2.  நூலக வரவுத் தொகைக்கு ஒப்புதல்</button>
-    <button onclick="openYearlyReceiptAbstract(this)" style="background:#0ea5e9;">   3. 📊 நடப்பு ஆண்டு சுருக்கம் – நூலக வரவுகள்</button>
-    <button onclick="openYearlyExpenseAbstract(this)" style="background:#ef4444;">   4. 📊 நடப்பு ஆண்டு சுருக்கம் – நூலக செலவுகள்</button>
-    <button onclick="openPrevYearReceiptExpense(this)" style="background:#7c3aed;"> 5. 📑 கடந்த ஆண்டு வரவு-செலவு(தணிக்கைப் படிவம்</button>
-</details>
-    <button onclick="openVoucherDirect(this)" style="background:#1e88e5;">   6.📥 📄 சில்லறை செலவினப் பட்டியல் நகல் எடுத்தல் </button>
-<details class="acc reg" id="accRegisters"><summary>பதிவேடுகள்</summary>
-    <button onclick="location.href='/cashbook?lib='+encodeURIComponent(document.getElementById('finalLib').innerText.trim())" style="background:#92400e;"> 7. 📒 மாதிரி ரொக்கப் பதிவேடு</button>
-    <button onclick="location.href='/disbursement?lib='+encodeURIComponent(document.getElementById('finalLib').innerText.trim())" style="background:#0f766e;"> 8. 🧾 பட்டுவாடா பதிவேடு</button>
-    <button id="pcRegBtn" onclick="location.href='/pc-disbursement?lib='+encodeURIComponent(document.getElementById('finalLib').innerText.trim())" style="background:#4338ca;display:none;"> 9. 🧾 ஊதிய மைய பட்டுவாடா பதிவேடு</button>
-</details>
+    <div class="ddHead t2">அறிக்கைகள்</div>
+<div class="ddRow"><img class="ic3d" src="/static/icons/1f4ca.webp" alt=""><select class="dd c2" id="dd_reports" aria-label="reports"><option value="">-- தேர்ந்தெடுக்கவும் --</option><option value="0">1. அனுமதிக்கப்பட்ட சில்லறைச் செலவினம்</option><option value="1">2. நூலக வரவுத் தொகைக்கு ஒப்புதல்</option><option value="2">3. நடப்பு ஆண்டு சுருக்கம் – நூலக வரவுகள்</option><option value="3">4. நடப்பு ஆண்டு சுருக்கம் – நூலக செலவுகள்</option><option value="4">5. கடந்த ஆண்டு வரவு-செலவு (தணிக்கைப் படிவம்)</option></select><img class="ic3d" src="/static/icons/1f4d1.webp" alt=""></div>
+<div class="ddRun" id="run_reports"><button onclick="openApprovedExpenseMail(this)" style="background:#ff9800;"> 1. அனுமதிக்கப்பட்ட சில்லறைச் செலவினம்</button><button onclick="openReceiptAcknowledgement(this)" style="background:#10b981;"> 2.  நூலக வரவுத் தொகைக்கு ஒப்புதல்</button><button onclick="openYearlyReceiptAbstract(this)" style="background:#0ea5e9;">   3. 📊 நடப்பு ஆண்டு சுருக்கம் – நூலக வரவுகள்</button><button onclick="openYearlyExpenseAbstract(this)" style="background:#ef4444;">   4. 📊 நடப்பு ஆண்டு சுருக்கம் – நூலக செலவுகள்</button><button onclick="openPrevYearReceiptExpense(this)" style="background:#7c3aed;"> 5. 📑 கடந்த ஆண்டு வரவு-செலவு(தணிக்கைப் படிவம்</button></div>
+
+    <div class="ddHead t3">6. பட்டியல் நகல்</div>
+<div class="ddRow"><img class="ic3d" src="/static/icons/1f5a8.webp" alt=""><button onclick="openVoucherDirect(this)" class="c3">சில்லறை செலவினப் பட்டியல் நகல் எடுத்தல்</button><img class="ic3d" src="/static/icons/1f4c4.webp" alt=""></div>
+
+<div class="ddHead t4">பதிவேடுகள்</div>
+<div class="ddRow"><img class="ic3d" src="/static/icons/1f4d2.webp" alt=""><select class="dd c4" id="dd_registers" aria-label="registers"><option value="">-- தேர்ந்தெடுக்கவும் --</option><option value="0">7. மாதிரி ரொக்கப் பதிவேடு</option><option value="1">8. பட்டுவாடா பதிவேடு</option><option value="2">9. ஊதிய மைய பட்டுவாடா பதிவேடு</option></select><img class="ic3d" src="/static/icons/1f4da.webp" alt=""></div>
+<div class="ddRun" id="run_registers"><button onclick="location.href='/cashbook?lib='+encodeURIComponent(document.getElementById('finalLib').innerText.trim())" style="background:#92400e;"> 7. 📒 மாதிரி ரொக்கப் பதிவேடு</button><button onclick="location.href='/disbursement?lib='+encodeURIComponent(document.getElementById('finalLib').innerText.trim())" style="background:#0f766e;"> 8. 🧾 பட்டுவாடா பதிவேடு</button><button id="pcRegBtn" onclick="location.href='/pc-disbursement?lib='+encodeURIComponent(document.getElementById('finalLib').innerText.trim())" style="background:#4338ca;display:none;"> 9. 🧾 ஊதிய மைய பட்டுவாடா பதிவேடு</button></div>
+
 
      <button onclick="backToType()" style="background:#f44336;margin-top:30px;">    வெளியேறு</button>
         <!-- 🔳 Remittance QR Code (BELOW the button) -->
@@ -5076,22 +5090,38 @@ window.addEventListener('load', function () {
 <!-- ===== அனிமேஷன் தொகுதி முடிவு ===== -->
 
 <script src="/static/receipt_popup.js"></script>
-<script>
-(function () {   // 7 ஊதிய மைய நூலகங்களுக்கு மட்டும் பொத்தான் 9
-  const lib = document.getElementById('finalLib'), btn = document.getElementById('pcRegBtn');
-  const show = () => btn.style.display = /^கி\s*0*(1|5|19|33|37|43|56)\s*\./.test(lib.textContent.trim()) ? '' : 'none';
-  new MutationObserver(show).observe(lib, {childList: true, characterData: true, subtree: true});
-  show();
-})();
-</script>
+
 <script>
 function pickEntry(id) {
   document.getElementById('receiptWindowCard').style.display = 'none';
   document.querySelectorAll('.pickCard').forEach(c => c.style.display = c.id === id ? 'block' : 'none');
 }
-(function () {   // ஒரு மடிப்பைத் திறந்தால் மற்றவை மூடும்
-  const all = document.querySelectorAll('details.acc');
-  all.forEach(d => d.addEventListener('toggle', () => { if (d.open) all.forEach(o => { if (o !== d) o.open = false; }); }));
+(function () {
+  const pay = /^கி\s*0*(1|5|19|33|37|43|56)\s*\./;
+  const names = ['entry', 'reports', 'registers'];
+  const hide = () => {
+    document.querySelectorAll('.pickCard, #receiptWindowCard, .ddRun button').forEach(e => e.style.display = 'none');
+  };
+  names.forEach(n => document.getElementById('dd_' + n).addEventListener('change', function () {
+    names.forEach(o => { if (o !== n) document.getElementById('dd_' + o).value = ''; });
+    hide();
+    if (this.value === '') return;
+    if (n === 'entry') { pickEntry(this.value); return; }
+    const btn = document.querySelectorAll('#run_' + n + ' button')[Number(this.value)];
+    btn.style.display = 'block';   // அழுத்தப்பட்டதும் "ஏற்றப்படுகிறது" தெரிய; மீண்டும் அழுத்தவும் முடியும்
+    btn.click();
+  }));
+  // பொத்தான் 9: ஊதிய மைய நூலகங்களுக்கு மட்டும்; நூலகம் மாறினால் தேர்வுகள் அழியும்
+  const lib = document.getElementById('finalLib'), dd = document.getElementById('dd_registers');
+  const nine = dd.querySelector('option[value="2"]');
+  const refresh = () => {
+    nine.remove();
+    if (pay.test(lib.textContent.trim())) dd.appendChild(nine);
+    names.forEach(o => document.getElementById('dd_' + o).value = '');
+    hide();
+  };
+  new MutationObserver(refresh).observe(lib, {childList: true, characterData: true, subtree: true});
+  refresh();
 })();
 window.addEventListener('load', function () {   // தலைப்பில் காலநிலைக் குறிப்பு
   const day = Number(new Intl.DateTimeFormat('en-GB', {day: 'numeric', timeZone: 'Asia/Kolkata'}).format(new Date()));

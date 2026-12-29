@@ -215,7 +215,7 @@ details.panel[open]>summary{border-bottom:1px solid var(--line)}
 
     <details class="panel"><summary>பதிவு செய்யும் முறை — சில்லறைச் செலவினம்</summary><div class="bd">
       <ol class="steps">
-        <li><b>உள்நுழைக</b><span>வலப்புறம் “நூலகர்” தேர்ந்தெடுத்து உள்நுழையவும்.</span></li>
+        <li><b>உள்நுழைக</b><span>வலப்புறம் “நூலகர் உள்நுழைவு” பொத்தானை அழுத்தவும்.</span></li>
         <li><b>நூலகத்தைத் தேர்ந்தெடுக்க</b><span>நூலக வகை, நூலகத்தின் பெயர், பதிவு செய்யப்பட்ட மின்னஞ்சல் ஆகியவற்றைத் தேர்ந்தெடுக்கவும்.</span></li>
         <li><b>விவரங்களை உள்ளிடுக</b><span>“1. சில்லறைச் செலவினப் பட்டியல்” — நாளிதழ் தொகை, தினக்கூலி நாட்கள், மின்கட்டணம் உள்ளிட்ட செலவினங்களை உள்ளிடவும்.</span></li>
         <li><b>சரிபார்த்துச் சமர்ப்பிக்க</b><span>முன்னோட்டத்தில் மொத்தத் தொகையைச் சரிபார்த்துச் சேமிக்கவும்.</span></li>
@@ -240,32 +240,9 @@ details.panel[open]>summary{border-bottom:1px solid var(--line)}
   </section>
 
   <div class="rcol">
-  <section class="lvbox" aria-labelledby="h-leave">
-    <header><h2 id="h-leave">பணியாளர் விடுப்பு பதிவு</h2></header>
-    <div class="lvbtns"><a class="r" href="/leave#register">📝 பணியாளர் விடுப்பு பதிவு</a><a class="h" href="/leave#history">📋 இதுவரை எடுத்த விடுப்பு விவரங்கள்</a><a class="a" href="/leave#apply">📄 விடுப்பு விண்ணப்பம்</a></div>
-    <div class="lvtoday"><h3><span>📅 இன்று விடுப்பில் உள்ளவர்கள்</span><span id="lvCount"></span></h3>
-      <div class="lvlist" id="lvList"><div>ஏற்றப்படுகிறது…</div></div></div>
-  </section>
-
-  <section class="login" id="login" aria-labelledby="h-login">
-    <header><h2 id="h-login">வரவு செலவு பதிவு உள்நுழைவு</h2><p>பயனர் வகையைத் தேர்ந்தெடுக்கவும்</p></header>
-    __ERR__
-    <div class="tabs" role="tablist" aria-label="பயனர் வகை">
-      <button type="button" role="tab" id="tab-lib" aria-controls="pane-lib" aria-selected="true">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2V5z"/><path d="M4 19a2 2 0 0 1 2-2h13"/></svg>நூலகர்</button>
-      <button type="button" role="tab" id="tab-adm" aria-controls="pane-adm" aria-selected="false" tabindex="-1">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3z"/><path d="M9 12l2 2 4-4"/></svg>நிர்வாகி</button>
-    </div>
-
-    <div class="pane" id="pane-lib" role="tabpanel" aria-labelledby="tab-lib">
-      <p>நூலகர்கள் கடவுச்சொல் இன்றி உள்நுழையலாம்.</p>
-      <form method="post" action="/login">
-        <input type="hidden" name="next" value="__NEXT__">
-        <button class="btn lib" name="role" value="librarian" id="libBtn">நூலகராக உள்நுழை</button>
-      </form>
-    </div>
-
-    <div class="pane" id="pane-adm" role="tabpanel" aria-labelledby="tab-adm" hidden>
+  __ERR__
+  <details class="login" id="admBox"><summary style="cursor:pointer;padding:14px;text-align:center;font-weight:800">🔐 நிர்வாக உள்நுழைவு</summary>
+    <div class="pane">
       <p>மாவட்ட நூலக அலுவலக நிர்வாகிகளுக்கு மட்டும். கடவுச்சொல்லை உள்ளிடவும்.</p>
       <form method="post" action="/login">
         <input type="hidden" name="next" value="__NEXT__">
@@ -276,6 +253,23 @@ details.panel[open]>summary{border-bottom:1px solid var(--line)}
           <button type="button" id="pwToggle" aria-controls="pw">காட்டு</button>
         </div>
         <button class="btn">நிர்வாகியாக உள்நுழை</button>
+      </form>
+    </div>
+  </details>
+  <section class="lvbox" aria-labelledby="h-leave">
+    <header><h2 id="h-leave">பணியாளர் விடுப்பு பதிவு</h2></header>
+    <div class="lvbtns"><a class="r" href="/leave#register">📝 பணியாளர் விடுப்பு பதிவு</a><a class="h" href="/leave#history">📋 இதுவரை எடுத்த விடுப்பு விவரங்கள்</a><a class="a" href="/leave#apply">📄 விடுப்பு விண்ணப்பம்</a></div>
+    <div class="lvtoday"><h3><span>📅 இன்று விடுப்பில் உள்ளவர்கள்</span><span id="lvCount"></span></h3>
+      <div class="lvlist" id="lvList"><div>ஏற்றப்படுகிறது…</div></div></div>
+  </section>
+
+  <section class="login" id="login" aria-labelledby="h-login">
+    <header><h2 id="h-login">வரவு செலவு பதிவு உள் நுழைவு</h2></header>
+    <div class="pane">
+      <p>நூலகர்கள் கடவுச்சொல் இன்றி உள்நுழையலாம்.</p>
+      <form method="post" action="/login">
+        <input type="hidden" name="next" value="__NEXT__">
+        <button class="btn lib" name="role" value="librarian" id="libBtn">நூலகர் உள்நுழைவு</button>
       </form>
     </div>
   </section>
@@ -289,22 +283,9 @@ details.panel[open]>summary{border-bottom:1px solid var(--line)}
 
 <script>
 (function(){
-  var tabLib = document.getElementById('tab-lib'), tabAdm = document.getElementById('tab-adm');
-  var paneLib = document.getElementById('pane-lib'), paneAdm = document.getElementById('pane-adm');
-  function pick(admin){
-    tabLib.setAttribute('aria-selected', admin ? 'false' : 'true'); tabLib.tabIndex = admin ? -1 : 0;
-    tabAdm.setAttribute('aria-selected', admin ? 'true' : 'false'); tabAdm.tabIndex = admin ? 0 : -1;
-    paneLib.hidden = admin; paneAdm.hidden = !admin;
-    if (admin) document.getElementById('pw').focus();
-  }
-  tabLib.addEventListener('click', function(){ pick(false); });
-  tabAdm.addEventListener('click', function(){ pick(true); });
-  [tabLib, tabAdm].forEach(function(t){
-    t.addEventListener('keydown', function(e){
-      if (e.key === 'ArrowRight' || e.key === 'ArrowLeft'){ var a = t === tabLib; pick(a); (a ? tabAdm : tabLib).focus(); }
-    });
-  });
-  if (__OPEN__) pick(true);
+  var adm = document.getElementById('admBox');
+  adm.addEventListener('toggle', function(){ if (adm.open) document.getElementById('pw').focus(); });
+  if (__OPEN__) adm.open = true;
 
   var pw = document.getElementById('pw'), tg = document.getElementById('pwToggle');
   tg.addEventListener('click', function(){
