@@ -160,7 +160,7 @@ textarea,input[type=text],input[type=email]{width:100%;font:inherit;font-size:1r
   <button class="back" data-go="home">🏠 முகப்புக்கு திரும்புக</button>
   <div class="box">
     <h2 style="margin:0 0 4px">📄 விடுப்பு விண்ணப்பம்</h2>
-    <div class="info" style="margin:6px 0">விடுப்பு தொடங்கும் நாளிலிருந்து தற்செயல் / மத விடுப்புக்கு 3 நாட்களுக்குள்ளும், ஈட்டிய / மருத்துவ விடுப்புக்கு 5 நாட்களுக்குள்ளும் மட்டுமே விண்ணப்பம் தயாரிக்கலாம். நிரந்தரப் பணியாளர்களுக்கு மட்டும்.</div>
+    <div class="info" style="margin:6px 0" id="apRule">விடுப்பு தொடங்கும் நாளிலிருந்து குறிப்பிட்ட நாட்களுக்குள் மட்டுமே விண்ணப்பம் தயாரிக்கலாம். நிரந்தரப் பணியாளர்களுக்கு மட்டும்.</div>
     <label for="aLib">நூலகம் / அலுவலகம்</label><select id="aLib"><option value="">-- நூலகத்தைத் தேர்வு செய்யவும் --</option></select>
     <label for="aStaff">பணியாளர்</label><select id="aStaff" disabled><option value="">-- பணியாளரைத் தேர்வு செய்யவும் --</option></select>
     <div id="aOut"></div>
@@ -356,6 +356,7 @@ aStaff.addEventListener('change', async () => {
   if (!aStaff.value) return;
   const j = await api('/leave/api/apply-list?staff_id=' + aStaff.value);
   if (!j.success){ out.innerHTML = '<div class="msg bad">' + esc(j.message) + '</div>'; return; }
+  if (j.message) $('#apRule').textContent = j.message.replace('விண்ணப்பம் தயாரிக்கும் காலக்கெடு முடிவடைந்துவிட்டது. ', 'விண்ணப்பக் காலக்கெடு — ') + ' நிரந்தரப் பணியாளர்களுக்கு மட்டும்.';
   if (!j.records.length){ out.innerHTML = '<div class="info">கடந்த 60 நாட்களில் தொடங்கிய (அல்லது வரவிருக்கும்) தற்செயல் / மத / ஈட்டிய / மருத்துவ விடுப்புப் பதிவுகள் இல்லை.</div>'; return; }
   out.innerHTML = j.records.map(r => {
     const when = esc(fmt(r.start)) + (r.start === r.end ? '' : ' முதல் ' + esc(fmt(r.end)) + ' வரை');

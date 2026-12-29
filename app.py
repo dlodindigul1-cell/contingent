@@ -23,6 +23,7 @@ from common import multi_worker_type, in_active_fy
 import importer
 import receipt_numbers
 import mailer
+import date_settings
 import pdfs
 from common import (CLAIM_NUM, CLAIM_TEXT, NEWSPAPER_KEYS, TOTAL_SLOTS, WAGE_MAP, jnum,
                     make_unique_key, snake, to_num, upsert_claim)
@@ -342,11 +343,8 @@ def getLateRegistrationLog(monthYear=None, limit=200):
 
 
 # ------------------------------------------------------------------
-#  வவுச்சர் PDF பதிவிறக்க அனுமதி (மாதம் 16–23 தேதிகள்; அதற்குப் பின் Admin அனுமதி)
+#  வவுச்சர் PDF பதிவிறக்க அனுமதி (மாதம் 16–20 தேதிகள்; அதற்குப் பின் Admin அனுமதி)
 # ------------------------------------------------------------------
-VOUCHER_LAST_DAY = 23
-
-
 @rpc
 def getVoucherAccess(libraryName, monthYear):
     """வவுச்சர் PDF பதிவிறக்கலாமா? — சர்வர் தேதி (IST) அடிப்படையில் முடிவு."""
@@ -354,7 +352,8 @@ def getVoucherAccess(libraryName, monthYear):
     if session.get("admin"):
         return {"allowed": True, "reason": "admin"}
     now = dt.datetime.now(IST)
-    if m == "%02d/%d" % (now.month, now.year) and REG_FIRST_DAY <= now.day <= VOUCHER_LAST_DAY:
+    ds = date_settings.get()
+    if m == "%02d/%d" % (now.month, now.year) and ds["vch_from"] <= now.day <= ds["vch_to"]:
         return {"allowed": True, "reason": "window"}
     if db.fetch_one("SELECT 1 FROM voucher_download_permissions WHERE library_name=%s AND month_year=%s AND status='granted'",
                     (name, m)):
@@ -365,7 +364,7 @@ def getVoucherAccess(libraryName, monthYear):
         return {"allowed": True, "reason": "late-used"}
     return {"allowed": False, "reason": "closed",
             "message": "வவுச்சர் PDF பதிவிறக்கம் ஒவ்வொரு மாதமும் %d முதல் %d ஆம் தேதி வரை மட்டுமே இயலும். "
-                       "அதற்குப் பிறகு பதிவிறக்க Admin அனுமதி தேவை." % (REG_FIRST_DAY, VOUCHER_LAST_DAY)}
+                       "அதற்குப் பிறகு பதிவிறக்க Admin அனுமதி தேவை." % (ds["vch_from"], ds["vch_to"])}
 
 
 @rpc
@@ -397,13 +396,11 @@ def revokeVoucherPermission(libraryName, monthYear):
 # ------------------------------------------------------------------
 #  Contingent பதிவு
 # ------------------------------------------------------------------
-REG_FIRST_DAY, REG_LAST_DAY = 16, 20     # நூலகர் பதிவு செய்யக்கூடிய நாட்கள் (மாதம் 16 – 20)
-
-
 def _registration_open(month_year):
-    """இன்று 16–20 தேதியா, மேலும் பதிவு நடப்பு மாதத்துக்கா?"""
+    """இன்று பதிவுக் காலமா, மேலும் பதிவு நடப்பு மாதத்துக்கா?"""
     now = dt.datetime.now(IST)
-    return (REG_FIRST_DAY <= now.day <= REG_LAST_DAY
+    ds = date_settings.get()
+    return (ds["reg_from"] <= now.day <= ds["reg_to"]
             and month_year == "%02d/%d" % (now.month, now.year))
 
 
@@ -455,7 +452,7 @@ def submitOrUpdateContingent(data):
                                       (name, month_year))
             if not late_grant:
                 return {"success": False,
-                        "message": "பதிவு / திருத்தம் ஒவ்வொரு மாதமும் %d முதல் %d ஆம் தேதி வரை மட்டுமே செய்ய இயலும். காலவரம்புக்கு அப்பால் பதிவு செய்ய Admin அனுமதி தேவை." % (REG_FIRST_DAY, REG_LAST_DAY)}
+                        "message": "பதிவு / திருத்தம் ஒவ்வொரு மாதமும் %d முதல் %d ஆம் தேதி வரை மட்டுமே செய்ய இயலும். காலவரம்புக்கு அப்பால் பதிவு செய்ய Admin அனுமதி தேவை." % (date_settings.get()["reg_from"], date_settings.get()["reg_to"])}
         done = db.fetch_one("SELECT approved FROM claims WHERE unique_key = %s", (make_unique_key(code, month_year),))
         if done and done["approved"]:
             return {"success": False, "message": "இந்த மாதம் ஏற்கனவே அனுமதிக்கப்பட்டுவிட்டது; மாற்ற இயலாது."}
@@ -981,7 +978,7 @@ def _voucher_data(name, my):
 def emailVoucher(libraryName, monthYear):
     """6. சில்லறைச் செலவினப் பட்டியல் (வவுச்சர்) நகல் -> நூலகத்தின் பதிவு மின்னஞ்சலுக்கு (அல்லது நேரடி PDF)."""
     name, my = str(libraryName or "").strip(), str(monthYear or "").strip()
-    acc = getVoucherAccess(name, my)                        # மாதம் 16–23 அல்லது Admin அனுமதி
+    acc = getVoucherAccess(name, my)                        # மாதம் 16–20 அல்லது Admin அனுமதி
     if not acc.get("allowed"):
         return {"success": False, "message": acc.get("message") or "வவுச்சர் அனுப்ப அனுமதி இல்லை."}
 
@@ -2452,7 +2449,21 @@ def landing_page(error="", next_url="/", open_admin=False):
     html = (LANDING.replace("__ERR__", err).replace("__NEXT__", escape(next_url))
             .replace("__RWIN__", str(escape(rwin)))
             .replace("__OPEN__", "true" if open_admin else "false"))
-    return Response(html, mimetype="text/html")
+    return Response(date_settings.fill(html), mimetype="text/html")
+
+
+@rpc
+def getDateSettings():
+    return {"success": True, "values": date_settings.get()}
+
+
+@rpc
+def saveDateSettings(values):
+    err = date_settings.save(values or {}, str(session.get("admin_user") or "Admin"))
+    return {"success": not err, "message": err or "தேதிகள் சேமிக்கப்பட்டன."}
+
+
+ADMIN_ONLY.update({"getDateSettings", "saveDateSettings"})
 
 
 @app.get("/")
@@ -2462,7 +2473,7 @@ def index():
     is_admin = bool(session.get("admin"))
     if is_admin and "librarian" not in request.args:
         return redirect("/admin")
-    page = INDEX_HTML.replace(ADMIN_PLACEHOLDER, "true" if is_admin else "false")
+    page = date_settings.fill(INDEX_HTML.replace(ADMIN_PLACEHOLDER, "true" if is_admin else "false"))
     return Response(page, mimetype="text/html")
 
 

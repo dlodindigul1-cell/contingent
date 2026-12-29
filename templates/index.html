@@ -784,7 +784,7 @@ table{max-width:100%}
 <div class="ddHead t1">பதிவு செய்தல் <small id="entryState"></small></div>
 <div class="ddRow"><img class="ic3d" src="/static/icons/1f4dd.webp" alt=""><select class="dd c1" id="dd_entry" aria-label="entry"><option value="">-- தேர்ந்தெடுக்கவும் --</option><option value="pickCont">1. சில்லறை செலவினப் பட்டியல்</option><option value="pickRcpt">2. நூலக வரவினங்கள்</option></select><img class="ic3d" src="/static/icons/1f4b0.webp" alt=""></div>
 
-    <div class="pickCard" id="pickCont">📢 சில்லறைச் செலவினப் பதிவை ஒவ்வொரு மாதமும் 16 ஆம் தேதி முதல் 20 ஆம் தேதி வரை மட்டுமே பதிவு செய்ய இயலும்.
+    <div class="pickCard" id="pickCont">📢 சில்லறைச் செலவினப் பதிவை ஒவ்வொரு மாதமும் __RF__ ஆம் தேதி முதல் __RT__ ஆம் தேதி வரை மட்டுமே பதிவு செய்ய இயலும். வவுச்சர் PDF பதிவிறக்கம் __VF__ முதல் __VT__ ஆம் தேதி வரை.
     <button id="contingentBtn" onclick="handleContingentClick()" style="position:relative;">தொடர்க ➜</button></div>
     <div class="pickCard" id="pickRcpt"><span id="rcptScrollTxt">📢 நூலக வரவினப் பதிவுக் காலத்தை நிர்வாகி அறிவிப்பார்.</span>
     <button id="receiptBtn" onclick="handleReceiptClick()" style="background:#a64dff; color:white; position:relative;">தொடர்க ➜</button></div>
@@ -3978,12 +3978,12 @@ const VC_CSS = '#vcPage{width:794px;box-sizing:border-box;padding:30px 48px;back
   '#vcPage .vc-pass{text-align:center;font-weight:700;font-size:17px;font-family:Arial,sans-serif;margin:14px 0 30px}' +
   '#vcPage .vc-dlo{text-align:right;font-weight:700;font-size:18px;font-family:Arial,sans-serif;margin-bottom:14px}' +
   '#vcPage .vc-foot{display:flex;gap:22px;font-weight:700;font-family:Arial,sans-serif}#vcPage .vc-foot div{flex:1}#vcPage .vc-foot i{display:block;border-bottom:1.5px solid #000;height:20px}';
-// மெனு பட்டன் 6: நடப்பு மாத வவுச்சர் PDF-ஐ நேரடியாக உருவாக்கிப் பதிவிறக்கும் (மாதம் 16–23; அதற்குப் பின் Admin அனுமதி)
+// மெனு பட்டன் 6: நடப்பு மாத வவுச்சர் PDF-ஐ நேரடியாக உருவாக்கிப் பதிவிறக்கும் (மாதம் 16–20; அதற்குப் பின் Admin அனுமதி)
 function openVoucherDirect(btn){
   if (!selectedLib){ alert('நூலகம் தேர்ந்தெடுக்கப்படவில்லை.'); return; }
   const my = claimMonthYearNow();
   if (!confirm('சில்லறைச் செலவினப் பட்டியல் (வவுச்சர்) நகலை நூலகத்தின் பதிவு செய்த மின்னஞ்சலுக்கு அனுப்பவா?')) return;
-  sendReport(btn, 'emailVoucher', [selectedLib, my]);     // மாதம் 16–23 / Admin அனுமதி, அனுமதித்த மாதம் ஆகிய சோதனைகள் சர்வரில்
+  sendReport(btn, 'emailVoucher', [selectedLib, my]);     // மாதம் 16–20 / Admin அனுமதி, அனுமதித்த மாதம் ஆகிய சோதனைகள் சர்வரில்
 }
 async function makeVoucherPdf(btn){
   // வவுச்சர் இனி PDF-ஆகப் பதிவிறங்காது — நூலகத்தின் பதிவு செய்த மின்னஞ்சலுக்கு (அல்லது Admin அமைத்த நேரடி PDF) சர்வரிலிருந்து செல்லும்
@@ -4385,7 +4385,7 @@ function fetchWorkingDays() {
 }
 // ==================== சில்லறை செலவினம் தேதி கட்டுப்பாடு ====================
 // பதிவு / திருத்தம்: மாதம் 16 முதல் 20 வரை. அதற்குப் பின் (அனுமதிக்கும் வரை) வவுச்சர் மட்டும் பதிவிறக்கலாம்.
-const REG_FIRST_DAY = 16, REG_LAST_DAY = 20, VOUCHER_LAST_DAY = 23;   // வவுச்சர் பதிவிறக்கம்: 16–23
+const REG_FIRST_DAY = __RF__, REG_LAST_DAY = __RT__, VOUCHER_LAST_DAY = __VT__;   // Admin அமைத்த தேதிகள்
 function regWindowOpen(){ const d = new Date().getDate(); return d >= REG_FIRST_DAY && d <= REG_LAST_DAY; }
 function claimMonthYearNow(){      // 16-ஆம் தேதிக்கு முன் எனில் முந்தைய மாதத்தின் பதிவு
   const t = new Date(); let m = t.getMonth() + 1, y = t.getFullYear();
@@ -5127,7 +5127,7 @@ window.addEventListener('load', function () {   // தலைப்பில் �
   const day = Number(new Intl.DateTimeFormat('en-GB', {day: 'numeric', timeZone: 'Asia/Kolkata'}).format(new Date()));
   const el = document.getElementById('entryState');
   const mark = open => open ? '🟢 திறந்துள்ளது' : '🔴 காலம் இல்லை';
-  const exp = 'செலவினம் ' + mark(day >= 16 && day <= 20);
+  const exp = 'செலவினம் ' + mark(day >= REG_FIRST_DAY && day <= REG_LAST_DAY);
   el.textContent = exp;
   google.script.run.withSuccessHandler(w => {
     if (w && w.success) el.textContent = exp + ' · வரவினம் ' + mark(w.state === 'open');

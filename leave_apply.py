@@ -9,6 +9,7 @@ from flask import Blueprint, jsonify, request, Response
 
 import db
 import mailer
+import date_settings
 from leave_module import (_record_json, _staff_row, casual_used, _fmt, _today, CL_YEARLY, RL_YEARLY, religious_used, DAY_PARTS,
                           holiday_map, trim_trailing, attached_days, counted_days, off_label, religious_name)
 from pdfs import _new_pdf
@@ -22,14 +23,17 @@ TITLES = {'casual': 'தற்செயல் விடுப்பு விண
           'medical': 'மருத்துவ விடுப்பு விண்ணப்பம்'}
 
 # விண்ணப்பம் தயாரிக்கக் காலக்கெடு — விடுப்பு தொடங்கும் நாளிலிருந்து இத்தனை நாட்கள் வரை மட்டும்
-APPLY_DEADLINE_DAYS = {'casual': 3, 'religious': 3, 'earned': 5, 'medical': 5}
+def _limit(kind):
+    return date_settings.get()['dl_' + kind]
 APPLY_LIST_WINDOW = 60          # "விடுப்பு விண்ணப்பம்" பக்கத்தில் கடந்த இத்தனை நாட்களில் தொடங்கிய விடுப்புகள் மட்டும் காட்டப்படும்
-DEADLINE_MSG = ('விண்ணப்பம் தயாரிக்கும் காலக்கெடு முடிவடைந்துவிட்டது. தற்செயல் / மத விடுப்புக்கு 3 நாட்கள், '
-                'ஈட்டிய / மருத்துவ விடுப்புக்கு 5 நாட்கள் வரை மட்டுமே (விடுப்பு தொடங்கும் நாளிலிருந்து) தயாரிக்கலாம்.')
+def _deadline_msg():
+    d = date_settings.get()
+    return ('விண்ணப்பம் தயாரிக்கும் காலக்கெடு முடிவடைந்துவிட்டது. விடுப்பு தொடங்கும் நாளிலிருந்து: தற்செயல் %d, மத விடுப்பு %d, '
+            'ஈட்டிய %d, மருத்துவம் %d நாட்கள் வரை மட்டுமே.' % (d['dl_casual'], d['dl_religious'], d['dl_earned'], d['dl_medical']))
 
 
 def _deadline(r):
-    return r['start_date'] + dt.timedelta(days=APPLY_DEADLINE_DAYS[r['leave_type']])
+    return r['start_date'] + dt.timedelta(days=_limit(r['leave_type']))
 
 
 _MAIL_LOG = {}            # staff_id -> [நேரங்கள்] — பொதுப் பக்கம் என்பதால் மின்னஞ்சல் தவறாகப் பயன்படுவதைத் தடுக்க
@@ -106,7 +110,7 @@ def _record(rid):
         raise ValueError('தற்செயல், வரையறுக்கப்பட்ட (மத), ஈட்டிய, மருத்துவ விடுப்புகளுக்கு மட்டுமே விண்ணப்பம் தயாராகும்.')
     r = _chain(r)            # 01/10 – 02/10 போன்ற தொடர்ச்சியான நாட்கள் ஒரே விண்ணப்பமாக (தொடக்கத் தேதி – முடிவுத் தேதி)
     if _today() > _deadline(r):
-        raise ValueError(DEADLINE_MSG)
+        raise ValueError(_deadline_msg())
     return r, staff
 
 
@@ -278,9 +282,9 @@ def apply_list():
     for m in merged[:30]:
         dl = _deadline(m)
         j = _record_json(m)
-        j.update(eligible=today <= dl, deadline=dl.isoformat(), limit=APPLY_DEADLINE_DAYS[m['leave_type']], ids=m['ids'])
+        j.update(eligible=today <= dl, deadline=dl.isoformat(), limit=_limit(m['leave_type']), ids=m['ids'])
         out.append(j)
-    return jsonify(success=True, records=out, message=DEADLINE_MSG)
+    return jsonify(success=True, records=out, message=_deadline_msg())
 
 
 @leave_apply.get('/leave/api/apply-info')

@@ -529,6 +529,10 @@ img{max-width:100%}
   <a href="#missing" data-v="missing"><span class="n">2C</span><span>விடுபாடு அறிக்கை<small>பதிவு இல்லாத நூலகங்கள் / மாதங்கள்</small></span></a>
   <a href="#statsbase" data-v="statsbase"><span class="n">2E</span><span>2024 மார்ச் நூலகப் புள்ளி விவரம் ஏற்றம்<small>உறுப்பினர் · புரவலர் · கொடையாளர் அடிப்படை எண்ணிக்கை</small></span></a>
   </div>
+  <button type="button" class="grp" aria-expanded="false">தரவு மேலாண்மை</button>
+  <div class="sub">
+  <a href="#datesettings" data-v="datesettings"><span class="n">D1</span><span>நூலகர் பதிவு தேதி மாற்றம்<small>செலவினம் · வவுச்சர் · விடுப்புக் காலக்கெடு</small></span></a>
+  </div>
   <button type="button" class="grp" aria-expanded="false">நூலக வரவு செலவு மேலாண்மை</button>
   <div class="sub">
   <button type="button" class="grp l2" aria-expanded="false">நூலக வரவினம் மேலாண்மை மற்றும் புள்ளி விவரம்</button>
@@ -720,6 +724,18 @@ img{max-width:100%}
     <div class="tw"><table><thead><tr><th style="width:36px"><input type="checkbox" id="dpAll" aria-label="எல்லாவற்றையும் தேர்ந்தெடு"></th><th style="width:50px">வ.எ.</th><th>நூலகப் பெயர்</th><th>வகை</th><th>ஊதிய மையம்</th><th>நிலை</th></tr></thead>
     <tbody id="dpBody"><tr><td colspan="6">ஏற்றப்படுகிறது…</td></tr></tbody></table></div>
   </div></div>
+</section>
+
+<section class="view" id="v-datesettings">
+  <p class="crumb">நிர்வாகம் › தரவு மேலாண்மை › தேதி மாற்றம்</p>
+  <h2 class="pt">D1. நூலகர் பதிவு தேதி மாற்றம்</h2>
+  <p class="lead">இங்கு அமைக்கும் தேதிகள் ஒவ்வொரு மாதத்திற்கும் பொதுவாகப் பொருந்தும்.</p>
+  <div id="dsMsg"></div>
+  <div class="panel"><h3>தேதிகள்</h3><div class="bd"><div class="tw"><table><tbody><tr><td>1. சில்லறைச் செலவினப் பதிவு — தொடக்க நாள்</td><td><input type="number" id="ds_reg_from" min="0" max="60" style="width:90px"></td></tr><tr><td>1. சில்லறைச் செலவினப் பதிவு — முடிவு நாள்</td><td><input type="number" id="ds_reg_to" min="0" max="60" style="width:90px"></td></tr><tr><td>2. வவுச்சர் PDF பதிவிறக்கம் — தொடக்க நாள்</td><td><input type="number" id="ds_vch_from" min="0" max="60" style="width:90px"></td></tr><tr><td>2. வவுச்சர் PDF பதிவிறக்கம் — முடிவு நாள்</td><td><input type="number" id="ds_vch_to" min="0" max="60" style="width:90px"></td></tr><tr><td>4. தற்செயல் விடுப்பு விண்ணப்பக் காலக்கெடு (நாட்கள்)</td><td><input type="number" id="ds_dl_casual" min="0" max="60" style="width:90px"></td></tr><tr><td>4. மத விடுப்பு (நாட்கள்)</td><td><input type="number" id="ds_dl_religious" min="0" max="60" style="width:90px"></td></tr><tr><td>4. ஈட்டிய விடுப்பு (நாட்கள்)</td><td><input type="number" id="ds_dl_earned" min="0" max="60" style="width:90px"></td></tr><tr><td>4. மருத்துவ விடுப்பு (நாட்கள்)</td><td><input type="number" id="ds_dl_medical" min="0" max="60" style="width:90px"></td></tr></tbody></table></div>
+  <p><button class="btn go sm" type="button" id="dsSave">💾 சேமி</button></p></div></div>
+  <div class="panel"><h3>பிற தேதி அமைப்புகள்</h3><div class="bd">
+  <p>3. <a href="/receipts">வரவினப் பதிவுக் காலம்</a></p>
+  <p>5. அனுமதித்த செலவின PDF விடுவிப்பு, தாமதப் பதிவு அனுமதி — அந்தந்தத் திரைகள் முன்புபோல் “சில்லறை செலவின அனுமதி” பகுதியில் உள்ளன.</p></div></div>
 </section>
 
 <!-- ================= 12A. வரவினக் கட்டண விதிகள் ================= -->
@@ -1027,7 +1043,7 @@ a.vd-lib{cursor:pointer;font-weight:600}
 <section class="view" id="v-latepermission">
   <p class="crumb">நிர்வாகம் › சில்லறை செலவின மேலாண்மை</p>
   <h2 class="pt">சில்லறை செலவின அனுமதி (காலவரம்புக்கு அப்பால்)</h2>
-  <p class="lead">16–20 ஆம் தேதிக்குப் பிறகு பதிவு செய்ய இயலாத நூலகங்களுக்கு மட்டும் இங்கே அனுமதி வழங்கவும். அனுமதி கிடைத்ததும் அந்த நூலகரே தமது Login மூலம் வழக்கமான படிவத்தில் பதிவு செய்வார். வெற்றிகரமாகப் பதிவு செய்தவுடன் இந்த அனுமதி தானாக நீங்கும். <b>வவுச்சர் PDF அனுமதி</b>: வவுச்சர் பதிவிறக்கம் மாதம் 16–23 தேதிகளில் மட்டுமே; அதற்குப் பிறகு தேவைப்படும் நூலகருக்கு இங்கே அனுமதி வழங்கவும் (நீக்கும் வரை செல்லும்).</p>
+  <p class="lead">பதிவுக் காலத்திற்குப் பிறகு பதிவு செய்ய இயலாத நூலகங்களுக்கு மட்டும் இங்கே அனுமதி வழங்கவும். அனுமதி கிடைத்ததும் அந்த நூலகரே தமது Login மூலம் வழக்கமான படிவத்தில் பதிவு செய்வார். வெற்றிகரமாகப் பதிவு செய்தவுடன் இந்த அனுமதி தானாக நீங்கும். <b>வவுச்சர் PDF அனுமதி</b>: வவுச்சர் பதிவிறக்கம் அமைத்த நாட்களில் மட்டுமே; அதற்குப் பிறகு தேவைப்படும் நூலகருக்கு இங்கே அனுமதி வழங்கவும் (நீக்கும் வரை செல்லும்).</p>
   <div class="panel"><h3>நூலகருக்கு அனுமதி வழங்குதல்</h3><div class="bd">
     <div class="toolbar"><label style="margin:0">பதிவு மாதம்: <input type="month" id="lateMonth" style="width:auto"></label>
       <label style="margin:0">நூலக வகை: <select id="lateType" style="width:auto;min-width:220px"><option value="">அனைத்து வகைகளும்</option></select></label>
@@ -2211,6 +2227,15 @@ function dpRender(){
     (r.direct ? '<span class="tag ok">நேரடி PDF</span>' : '<span class="tag">மின்னஞ்சல் மட்டும்</span>') + '</td></tr>').join('') || '<tr><td colspan="6">நூலகங்கள் இல்லை</td></tr>';
   $('#dpAll').checked = false;
 }
+async function loadDates(){
+  const j = await rpc('getDateSettings', []);
+  if (j && j.success) Object.entries(j.values).forEach(([k, v]) => { $('#ds_' + k).value = v; });
+}
+$('#dsSave').addEventListener('click', async () => {
+  const v = {}; document.querySelectorAll('[id^="ds_"]').forEach(i => v[i.id.slice(3)] = i.value);
+  try { const r = await rpc('saveDateSettings', [v]); $('#dsMsg').textContent = (r.success ? '✅ ' : '❌ ') + r.message; }
+  catch (e) { $('#dsMsg').textContent = '❌ ' + e.message; }
+});
 async function loadDirectPdf(){
   try{
     const d = await rpc('getDirectPdfLibraries', []); if (!d.success) throw new Error(d.message || 'பிழை');
@@ -2286,7 +2311,7 @@ async function loadLatePermissions(){
 }
 async function lateGrant(name){ if(!confirm(name+' நூலகத்திற்கு '+lateMonthValue()+' மாதத்திற்கான காலவரம்புக்கு அப்பாலான பதிவு அனுமதி வழங்கவா?'))return; try{const r=await rpc('grantLateRegistrationPermission',[name,lateMonthValue()]);if(!r.success)throw new Error(r.message);note($('#lateMsg'),'ok',r.message);await loadLatePermissions();}catch(e){note($('#lateMsg'),'bad',e.message);}}
 async function lateRevoke(name){if(!confirm(name+' நூலகத்திற்கான அனுமதியை நீக்கவா?'))return;try{await rpc('revokeLateRegistrationPermission',[name,lateMonthValue()]);note($('#lateMsg'),'ok','அனுமதி நீக்கப்பட்டது.');await loadLatePermissions();}catch(e){note($('#lateMsg'),'bad',e.message);}}
-async function voucherGrant(name){ if(!confirm(name+' நூலகம் '+lateMonthValue()+' மாத வவுச்சர் PDF-ஐ (மாதம் 16–23 தேதிகளுக்கு அப்பாலும்) பதிவிறக்க அனுமதி வழங்கவா?'))return; try{const r=await rpc('grantVoucherPermission',[name,lateMonthValue()]);if(!r.success)throw new Error(r.message);note($('#lateMsg'),'ok',r.message);await loadLatePermissions();}catch(e){note($('#lateMsg'),'bad',e.message);}}
+async function voucherGrant(name){ if(!confirm(name+' நூலகம் '+lateMonthValue()+' மாத வவுச்சர் PDF-ஐ (காலவரம்புக்கு அப்பாலும்) பதிவிறக்க அனுமதி வழங்கவா?'))return; try{const r=await rpc('grantVoucherPermission',[name,lateMonthValue()]);if(!r.success)throw new Error(r.message);note($('#lateMsg'),'ok',r.message);await loadLatePermissions();}catch(e){note($('#lateMsg'),'bad',e.message);}}
 async function voucherRevoke(name){ if(!confirm(name+' நூலகத்தின் வவுச்சர் பதிவிறக்க அனுமதியை நீக்கவா?'))return; try{await rpc('revokeVoucherPermission',[name,lateMonthValue()]);note($('#lateMsg'),'ok','வவுச்சர் அனுமதி நீக்கப்பட்டது.');await loadLatePermissions();}catch(e){note($('#lateMsg'),'bad',e.message);}}
 $('#lateRefresh').addEventListener('click',loadLatePermissions);
 $('#lateRows').addEventListener('click',e=>{const b=e.target.closest('button[data-late]');if(!b)return;const n=b.dataset.name;const k=b.dataset.late;if(k==='grant')lateGrant(n);else if(k==='revoke')lateRevoke(n);else if(k==='vgrant')voucherGrant(n);else if(k==='vrevoke')voucherRevoke(n);});
@@ -2306,6 +2331,7 @@ function route(){
   if (v === 'libraries') loadLibraries();
   if (v === 'manage') loadManage();
   if (v === 'directpdf') loadDirectPdf();
+  if (v === 'datesettings') loadDates();
   if (v === 'newspapers') loadNews();
   if (v === 'newsmap'){ loadMapLibs(); loadAssign(); }
   if (v === 'wages' || v === 'cleaner') loadWages();
