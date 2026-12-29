@@ -575,7 +575,8 @@ def getReceiptNumberInfo(lib, month=''):
     """பாப்-அப்புக்கு: ஏற்கனவே உள்ள ரசீது எண்கள், இம்மாதப் பதிவு, புள்ளி விவரம் பதிவானதா."""
     if not _can_use(): return _fail('உள்நுழைவு தேவை')
     lib=str(lib or '').strip(); month=str(month or '').strip()
-    rows=db.fetch_all("SELECT series,first_no,last_no,to_char(rdate,'YYYY-MM-DD') AS date,month_year,heads,entry_id FROM cash_receipts WHERE library_name=%s ORDER BY series,first_no",(lib,))
+    rows=db.fetch_all("SELECT c.id,c.series,c.first_no,c.last_no,to_char(c.rdate,'YYYY-MM-DD') AS date,c.month_year,c.heads,c.entry_id,COALESCE(r.status='pending',FALSE) AS editable "
+        "FROM cash_receipts c LEFT JOIN library_receipts r ON r.id=c.receipt_id WHERE c.library_name=%s ORDER BY c.series,c.first_no",(lib,))
     rec=db.fetch_one('SELECT id,status,book_stock,total_amount FROM library_receipts WHERE library_name=%s AND month_year=%s',(lib,month))
     last=db.fetch_one("""SELECT e.id,r.month_year,
         (SELECT string_agg(CASE WHEN c.series='L' THEN 'கா.க. ' ELSE '' END || c.first_no, ', ' ORDER BY c.series,c.first_no) FROM cash_receipts c WHERE c.entry_id=e.id) numbers,
@@ -583,7 +584,8 @@ def getReceiptNumberInfo(lib, month=''):
         FROM receipt_entries e JOIN library_receipts r ON r.id=e.receipt_id
         WHERE r.library_name=%s AND r.status='pending' ORDER BY e.id DESC LIMIT 1""",(lib,))
     return {'success':True,'today':_today().isoformat(),'rate':_sub_rate(lib),'free':_test_mode(lib),'fee':float(_lib_fee(lib)),
-            'receipts':[dict(r) for r in rows],'hasStats':bool(rec and rec['book_stock']>0),
+            'receipts':[dict(r,keys={HEAD_KEY[n]:float(v) for n,v in r['heads'].items() if n in HEAD_KEY}) for r in rows],
+            'units':{k:float(v) for k,v in zip(('patron','chiefPatron','donor'),(_rates()[x] for x in ('patron','chief_patron','donor')))},'hasStats':bool(rec and rec['book_stock']>0),
             'status':rec['status'] if rec else '','total':float(rec['total_amount']) if rec else 0,
             'undo':{'month':last['month_year'],'numbers':last['numbers'],'amount':float(last['amount'])} if last else None}
 
@@ -1415,5 +1417,98 @@ def approved_edit(rid):
     return jsonify(success=True, message=f'{lib} — {month} பதிவு திருத்தப்பட்டது.', total=float(total))
 
 
+HEAD_KEY = {name: key for key, name, _ in receipt_numbers.HEADS}
+HEAD_COL = {key: col for key, _, col in receipt_numbers.HEADS}
+
+
+def editSavedReceipt(lib, cid, date, heads):
+    """நூலகர்: நிலுவைப் பதிவின் ஒரு ரசீதின் நாள் / இனங்களைத் திருத்துதல். ரசீது எண்ணும் மொத்தத் தொகையும் மாறாது."""
+    if not _can_use(): return _fail('உள்நுழைவு தேவை')
+    lib = str(lib or '').strip()
+    def work(conn):
+        with conn.cursor() as c:
+            c.execute('SELECT 1 FROM libraries WHERE name=%s FOR UPDATE', (lib,))
+            c.execute('SELECT series,heads,receipt_id,entry_id,month_year FROM cash_receipts WHERE id=%s AND library_name=%s FOR UPDATE', (int(cid), lib))
+            row = c.fetchone()
+            if not row or not row[2]: raise ValueError('ரசீது கிடைக்கவில்லை.')
+            series, old, rid, eid, month = row
+            _check_window(c, lib, month)
+            c.execute('SELECT to_jsonb(r) FROM library_receipts r WHERE id=%s FOR UPDATE', (rid,))
+            rec = c.fetchone()[0]
+            if rec['status'] != 'pending': raise ValueError('ஒப்புதல் பெற்ற பதிவை Admin மட்டுமே திருத்த முடியும்.')
+            if not _admin() and any(rec.get(x) is not None for x in STAT_COLS.values()):
+                raise ValueError('Admin நிர்ணயித்த புள்ளி விவரம் உள்ளது; Admin-ஐத் தொடர்பு கொள்ளுங்கள்.')
+            day = dt.date.fromisoformat(str(date))
+            if day > _today(): raise ValueError('ரசீது நாள் இன்றைய நாளுக்குப் பின் இருக்கக் கூடாது.')
+            new = {k: int(v) for k, v in dict(heads).items() if k in HEAD_COL and int(v) > 0}
+            before = {HEAD_KEY[n]: v for n, v in old.items()}
+            if not new or (series == 'L' and set(new) != {'lateFee'}): raise ValueError('இன விவரம் சரியாக இல்லை.')
+            if sum(new.values()) != sum(before.values()): raise ValueError('ரசீதின் மொத்தத் தொகையை மாற்ற முடியாது.')
+            merr = _multiples_error(lib, new.get('deposit'), new.get('patron'), new.get('chiefPatron'), new.get('donor'), subscription=new.get('subscription'))
+            if merr and not _admin(): raise ValueError(merr)
+            diff = {HEAD_COL[k]: new.get(k, 0) - before.get(k, 0) for k in set(new) | set(before)}
+            for col, d in diff.items():          # col: HEADS-இல் உள்ள நிலையான நெடுவரிசைப் பெயர்
+                c.execute(f'UPDATE library_receipts SET {col}=COALESCE({col},0)+%s WHERE id=%s', (d, rid))
+            # பின்னர் செய்த செலுத்தலை ரத்து செய்தாலும் இந்தத் திருத்தம் நிலைக்க
+            c.execute('SELECT id,prev FROM receipt_entries WHERE receipt_id=%s AND id>%s AND prev IS NOT NULL', (rid, eid))
+            for pid, prev in c.fetchall():
+                for col, d in diff.items(): prev[col] = float(prev.get(col) or 0) + d
+                c.execute('UPDATE receipt_entries SET prev=%s WHERE id=%s', (json.dumps(prev), pid))
+            names = {receipt_numbers.CASH_NAME[k]: v for k, v in new.items()}
+            c.execute('UPDATE cash_receipts SET heads=%s, rdate=%s WHERE id=%s', (json.dumps(names, ensure_ascii=False), day, int(cid)))
+    try: db.run(work)
+    except ValueError as e: return _fail(str(e))
+    except Exception:
+        current_app.logger.exception('editSavedReceipt')
+        return _fail('திருத்த முடியவில்லை.')
+    return {'success': True, 'message': 'ரசீது திருத்தப்பட்டது.'}
+
+
+def requestReceiptNoChange(lib, cid, new_no, reason):
+    if not _can_use(): return _fail('உள்நுழைவு தேவை')
+    try: cid, new_no = int(cid), int(new_no)
+    except (TypeError, ValueError): return _fail('ரசீது எண் சரியாக இல்லை.')
+    reason = str(reason or '').strip()
+    if new_no <= 0 or not reason: return _fail('புதிய எண்ணையும் காரணத்தையும் உள்ளிடவும்.')
+    row = db.fetch_one('SELECT first_no FROM cash_receipts WHERE id=%s AND library_name=%s AND receipt_id IS NOT NULL', (cid, str(lib or '').strip()))
+    if not row: return _fail('ரசீது கிடைக்கவில்லை.')
+    if db.fetch_one("SELECT 1 FROM receipt_no_requests WHERE cash_receipt_id=%s AND status='pending'", (cid,)):
+        return _fail('இந்த ரசீதுக்கு ஏற்கனவே ஒரு கோரிக்கை நிலுவையில் உள்ளது.')
+    db.execute('INSERT INTO receipt_no_requests(cash_receipt_id,old_no,new_no,reason) VALUES(%s,%s,%s,%s)', (cid, row['first_no'], new_no, reason))
+    return {'success': True, 'message': 'Admin அனுமதிக்குக் கோரிக்கை அனுப்பப்பட்டது.'}
+
+
+@receipts.get('/receipts/admin/number-requests')
+def number_requests():
+    if not _admin(): return jsonify(success=False, message='Admin உள்நுழைவு தேவை'), 401
+    rows = db.fetch_all("SELECT q.id,q.old_no,q.new_no,q.reason,c.library_name,c.series,c.month_year FROM receipt_no_requests q "
+                        "JOIN cash_receipts c ON c.id=q.cash_receipt_id WHERE q.status='pending' ORDER BY q.id")
+    return jsonify(success=True, rows=[dict(r) for r in rows])
+
+
+@receipts.post('/receipts/admin/number-requests/<int:qid>')
+def number_request_decide(qid):
+    if not _admin(): return jsonify(success=False, message='Admin உள்நுழைவு தேவை'), 401
+    ok = bool((request.get_json(silent=True) or {}).get('approve'))
+    def work(conn):
+        with conn.cursor() as c:
+            c.execute("SELECT q.cash_receipt_id,q.new_no,q.old_no,c.library_name,c.series FROM receipt_no_requests q JOIN cash_receipts c ON c.id=q.cash_receipt_id "
+                      "WHERE q.id=%s AND q.status='pending' FOR UPDATE", (qid,))
+            row = c.fetchone()
+            if not row: raise ValueError('கோரிக்கை கிடைக்கவில்லை.')
+            cid, new_no, old_no, lib, series = row
+            c.execute('SELECT 1 FROM libraries WHERE name=%s FOR UPDATE', (lib,))
+            if ok:
+                c.execute('SELECT 1 FROM cash_receipts WHERE library_name=%s AND series=%s AND id<>%s AND first_no<=%s AND last_no>=%s', (lib, series, cid, new_no, new_no))
+                if c.fetchone(): raise ValueError(f'ரசீது எண் {new_no} ஏற்கனவே பதிவாகியுள்ளது.')
+                c.execute('UPDATE cash_receipts SET first_no=%s,last_no=%s WHERE id=%s', (new_no, new_no, cid))
+                _audit(c, 'receipt_no_change', f'{lib}: ரசீது எண் {old_no}→{new_no}')
+            c.execute('UPDATE receipt_no_requests SET status=%s,decided_by=%s,decided_at=now() WHERE id=%s',
+                      ('approved' if ok else 'rejected', session.get('admin_user', 'Admin'), qid))
+    try: db.run(work)
+    except ValueError as e: return jsonify(success=False, message=str(e)), 400
+    return jsonify(success=True, message='எண் மாற்றப்பட்டது.' if ok else 'கோரிக்கை நிராகரிக்கப்பட்டது.')
+
+
 def register_rpc(RPC):
-    for f in (getReceiptWindow,validatePaymentWithBank,getReceiptStockInfo,saveOrUpdateReceipt,getApprovedReceiptMonths,getReceiptAcknowledgement,getReceiptRules,getReceiptNumberInfo,undoReceiptEntry): RPC[f.__name__]=f
+    for f in (getReceiptWindow,validatePaymentWithBank,getReceiptStockInfo,saveOrUpdateReceipt,getApprovedReceiptMonths,getReceiptAcknowledgement,getReceiptRules,getReceiptNumberInfo,undoReceiptEntry,editSavedReceipt,requestReceiptNoChange): RPC[f.__name__]=f

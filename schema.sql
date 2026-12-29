@@ -554,3 +554,12 @@ ALTER TABLE cash_receipts ADD COLUMN IF NOT EXISTS series TEXT NOT NULL DEFAULT 
 ALTER TABLE cash_receipts ADD COLUMN IF NOT EXISTS receipt_id BIGINT REFERENCES library_receipts(id) ON DELETE CASCADE;
 ALTER TABLE cash_receipts ADD COLUMN IF NOT EXISTS entry_id BIGINT REFERENCES receipt_entries(id) ON DELETE CASCADE;
 ALTER TABLE receipt_bank_transactions ADD COLUMN IF NOT EXISTS entry_id BIGINT;
+
+-- ரசீது எண் திருத்தக் கோரிக்கைகள் (நூலகர் கோருவார்; Admin அனுமதித்தால் மட்டுமே எண் மாறும்)
+CREATE TABLE IF NOT EXISTS receipt_no_requests (
+  id BIGSERIAL PRIMARY KEY,
+  cash_receipt_id INTEGER NOT NULL REFERENCES cash_receipts(id) ON DELETE CASCADE,
+  old_no INTEGER NOT NULL, new_no INTEGER NOT NULL, reason TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'pending',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(), decided_by TEXT, decided_at TIMESTAMPTZ
+);
