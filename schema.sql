@@ -537,3 +537,18 @@ CREATE TABLE IF NOT EXISTS cash_entries (library_name TEXT NOT NULL, month_year 
 CREATE TABLE IF NOT EXISTS cash_receipts (id SERIAL PRIMARY KEY, library_name TEXT NOT NULL, month_year TEXT NOT NULL,
   rdate DATE NOT NULL, first_no INTEGER NOT NULL, last_no INTEGER NOT NULL, heads JSONB NOT NULL);
 CREATE TABLE IF NOT EXISTS cash_settings (id INTEGER PRIMARY KEY, start_month TEXT NOT NULL);
+
+-- ============================================================
+--  பாப்-அப் ரசீதுப் பதிவு: ஒவ்வொரு முறை செலுத்தியதும் ஒரு "entry"; ரசீதுகள் cash_receipts-ல்
+--  series: G = பொது / பல்வகை ரசீது, L = காலக் கடப்புக் கட்டணத் தனி ரசீது
+-- ============================================================
+CREATE TABLE IF NOT EXISTS receipt_entries (
+  id BIGSERIAL PRIMARY KEY,
+  receipt_id BIGINT NOT NULL REFERENCES library_receipts(id) ON DELETE CASCADE,
+  prev JSONB,                            -- இந்தப் பதிவுக்கு முன் இருந்த நிலை (ரத்து செய்ய)
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+ALTER TABLE cash_receipts ADD COLUMN IF NOT EXISTS series TEXT NOT NULL DEFAULT 'G';
+ALTER TABLE cash_receipts ADD COLUMN IF NOT EXISTS receipt_id BIGINT REFERENCES library_receipts(id) ON DELETE CASCADE;
+ALTER TABLE cash_receipts ADD COLUMN IF NOT EXISTS entry_id BIGINT REFERENCES receipt_entries(id) ON DELETE CASCADE;
+ALTER TABLE receipt_bank_transactions ADD COLUMN IF NOT EXISTS entry_id BIGINT;

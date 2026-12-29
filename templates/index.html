@@ -1327,6 +1327,9 @@ table{max-width:100%}
   🔍 Check and Validate Your Payment with Bank Statement
 </button>
 </div>
+<button type="button" id="rcptOpenBtn" onclick="openReceiptPopup()" style="display:none;width:100%;padding:12px;margin:0 0 14px;border:0;border-radius:10px;background:#1e40af;color:#fff;font-weight:700;">🧾 ரசீதுப் பதிவு</button>
+<p style="text-align:right;margin:0 0 8px"><a href="#" onclick="rcUndoLast();return false;" style="color:#b91c1c">↩️ நிலுவையில் உள்ள கடைசிப் பதிவை ரத்து செய்</a></p>
+<div id="rcptSummary" style="margin:0 0 14px;"></div>
 <div id="confirmedUpiList" style="display:none; margin:0 0 14px; padding:10px 12px; background:#ecfdf5; border:2px solid #16a34a; border-radius:10px; font-weight:600;"></div>
 <!-- Bank Validation Preview Card -->
 <div id="bankPreviewCard"
@@ -1483,7 +1486,9 @@ table{max-width:100%}
 
  </div>
 
- <h4 style="
+ <div id="statsDone" style="display:none;text-align:center;font-weight:700;color:#15803d;margin:20px 0;">✓ இம்மாதப் புள்ளி விவரம் ஏற்கனவே பதிவாகியுள்ளது.</div>
+<div id="statsSection">
+<h4 style="
   text-align:center;
   margin:30px 0 15px;
   font-size:17px;
@@ -1523,6 +1528,7 @@ table{max-width:100%}
 <input type="number" id="stock" min="0" required step="1"
        style="width:160px; margin:6px auto 14px;
               display:block; text-align:center; font-weight:600;">
+</div>
 </div>
 
   <div id="receiptMsg" class="success" style="display:none; margin:20px 0;"></div>
@@ -2565,6 +2571,7 @@ function showReceiptPreview(data) {
   if (totalValue && Number(totalValue) > 0) {
     addRow("மொத்த வரவு", totalValue, true, true);
   }
+  rcptPreviewRows(data, addHeading, addRow);
 
   // 🟢 Usage Heading
  addHeading("நூலகப் புள்ளி விவர்ம்", "usage");
@@ -2626,7 +2633,7 @@ function confirmAndSubmitReceipt(btn) {
         document.getElementById('stockWarn').style.display = 'none';
         setTimeout(() => {
           document.getElementById('receiptForm').reset();
-          confirmedUpis = []; bankAmount = 0; remainingAmount = 0;
+          confirmedUpis = []; bankAmount = 0; remainingAmount = 0; rcptReset();
           renderConfirmedUpis(); updateDetailsVisibility();
           calculateTotal();
           document.getElementById('receiptMsg').style.display = 'none';
@@ -2706,12 +2713,13 @@ if (mode === "income" && currentRemaining !== 0) {
   return;
 }
 
-  if (visitors <= 0 || issues <= 0 || usage <= 0 || stock <= 0) {
+  const needStats = !(mode === "income" && window.rcptHasStats);
+  if (needStats && (visitors <= 0 || issues <= 0 || usage <= 0 || stock <= 0)) {
     errorDiv.textContent = "வாசகர் வருகை, நூலிரவல், நூல்கள் பயன்பாடு, நூல் இருப்பு ஆகியவை 0-ஐ விட அதிகமாக இருக்க வேண்டும்";
     errorDiv.style.display = 'block';
     return;
   }
-  if (window.stockFirstTime && !confirm("⚠️ Accession register-ல் இருக்கும் நூல்களில் விலக்கம் செய்யப்பட்டது போக மீதமுள்ள நூல்களை மட்டுமே நூல் இருப்பாகப் பதிவு செய்ய வேண்டும்.\n\nநீங்கள் உள்ளிட்ட நூல் இருப்பு: " + stock + "\n\nசரியா?")) {
+  if (needStats && window.stockFirstTime && !confirm("⚠️ Accession register-ல் இருக்கும் நூல்களில் விலக்கம் செய்யப்பட்டது போக மீதமுள்ள நூல்களை மட்டுமே நூல் இருப்பாகப் பதிவு செய்ய வேண்டும்.\n\nநீங்கள் உள்ளிட்ட நூல் இருப்பு: " + stock + "\n\nசரியா?")) {
     document.getElementById('stock').focus();
     return;
   }
@@ -2748,7 +2756,8 @@ if (mode === "income" && currentRemaining !== 0) {
     issues: issues,
     usage: usage,
     stock: stock,
-    totalAmount: parseInt(document.getElementById('totalAmount').value) || 0
+    totalAmount: parseInt(document.getElementById('totalAmount').value) || 0,
+    receipts: mode === "income" ? rcptPayload() : []
   };
 if(mode === "usage"){
 
@@ -2792,7 +2801,7 @@ function go(n, title){
 
   if(n === 5){
     document.getElementById('libForReceipt').textContent = selectedLib;
-    confirmedUpis = []; bankAmount = 0; remainingAmount = 0;
+    confirmedUpis = []; bankAmount = 0; remainingAmount = 0; rcptReset();
     renderConfirmedUpis(); updateDetailsVisibility();
     window.stockFirstTime = false;
     document.getElementById('stockWarn').style.display = 'none';
@@ -3434,7 +3443,7 @@ function checkBankPayment() {
   document.getElementById("bankPreviewCard").style.display = "none";
 
   const utr = document.getElementById("utrNumber").value.trim();
-  if (!utr || !/^\d{11,12}$/.test(utr)) {
+  if (!utr || !(selectedLib === "சோதனை நூலகம்" ? /^\d{1,12}$/ : /^\d{11,12}$/).test(utr)) {
     alert("சரியான 11 அல்லது 12 இலக்க UTR எண்ணை உள்ளிடவும்");
     return;
   }
@@ -3542,7 +3551,8 @@ function removeConfirmedUpi(i) {
   confirmedUpis.splice(i, 1);
   bankAmount = confirmedUpis.reduce((a, x) => a + x.amount, 0);
   remainingAmount = bankAmount;
-  renderConfirmedUpis(); updateDetailsVisibility(); calculateRemainingAmount(); calculateTotal();
+  rcList = []; rcDraft = {}; rcApply();
+  renderConfirmedUpis(); updateDetailsVisibility(); calculateTotal();
 }
 
 // வரவு விவரம் / புள்ளி விவரம்: UPI 'சரி' ஆன பின்னரே (அல்லது 'பயன்பாடு மட்டும்' எனில் உடனே) திறக்கும்
@@ -3603,13 +3613,14 @@ function confirmBankAmount() {
   document.getElementById("bankPreviewCard").style.display = "none";
   if (!pendingBank) return;
   if (!confirmedUpis.some(x => x.upi === pendingBank.upi)) {
-    confirmedUpis.push({upi: pendingBank.upi, amount: Number(pendingBank.amount), date: pendingBank.date});
+    confirmedUpis.push({upi: pendingBank.upi, amount: Number(pendingBank.amount), date: pendingBank.date, month: pendingBank.month});
   }
   pendingBank = null;
   bankAmount = confirmedUpis.reduce((a, x) => a + x.amount, 0);
   remainingAmount = bankAmount;
   document.getElementById("utrNumber").value = "";
   renderConfirmedUpis(); updateDetailsVisibility(); calculateRemainingAmount();
+  openReceiptPopup();
 }
 
 function rejectBankAmount() {
@@ -5059,5 +5070,6 @@ window.addEventListener('load', function () {
 </script>
 <!-- ===== அனிமேஷன் தொகுதி முடிவு ===== -->
 
+<script src="/static/receipt_popup.js"></script>
 </body>
 </html>

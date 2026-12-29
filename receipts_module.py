@@ -1,8 +1,10 @@
 """Independent library-receipts module. Existing contingent routes are untouched."""
+import json
 import calendar, datetime as dt, io, re, hmac, os
 from decimal import Decimal, InvalidOperation
-from flask import Blueprint, current_app, jsonify, request, session, render_template
+from flask import Blueprint, current_app, jsonify, request, session, render_template, redirect
 import db
+import receipt_numbers
 from common import in_active_fy
 
 receipts = Blueprint('receipts', __name__)
@@ -42,7 +44,7 @@ def _month_key(m): return m[3:]+m[:2]
 @receipts.get('/receipts')
 def page():
     if _admin(): return render_template('receipts_admin.html')
-    if _librarian(): return render_template('receipts_librarian.html')
+    if _librarian(): return redirect('/')
     return ('உள்நுழைவு தேவை', 401)
 
 @receipts.get('/receipts/reports')
@@ -185,43 +187,6 @@ def available_transactions():
     rows=db.fetch_all("SELECT id,to_char(transaction_date,'DD/MM/YYYY') transaction_date,upi_number,payer_name,amount FROM receipt_bank_transactions WHERE month_year=%s AND status='available' AND uploaded_at >= now()-interval '5 days' ORDER BY transaction_date,id",(month,))
     return jsonify(rows=[dict(r) for r in rows])
 
-@receipts.post('/receipts/submit')
-def submit_receipt():
-    if not _librarian(): return jsonify(success=False,message='நூலகர் உள்நுழைவு தேவை'),403
-    j=request.get_json(silent=True) or {}; lib=str(j.get('library') or '').strip(); month=str(j.get('month') or '').strip(); ids=j.get('transaction_ids') or []
-    if not lib or not month or not ids: return jsonify(success=False,message='நூலகம், மாதம், UPI பரிவர்த்தனைகளைத் தேர்ந்தெடுக்கவும்.'),400
-    try: security=_money(j.get('security')); annual=_money(j.get('annual')); newspaper=_money(j.get('newspaper'))
-    except ValueError as e: return jsonify(success=False,message=str(e)),400
-    total=security+annual+newspaper
-    def save(conn):
-        with conn.cursor() as c:
-            c.execute('SELECT start_date,end_date FROM receipt_entry_windows WHERE month_year=%s',(month,))
-            werr=_window_error(month,c.fetchone())
-            if werr: raise ValueError(werr)
-            c.execute('SELECT id,inactive_from FROM libraries WHERE name=%s',(lib,))
-            lrow=c.fetchone()
-            if not lrow: raise ValueError('நூலகம் கிடைக்கவில்லை.')
-            if lrow[1] and re.fullmatch(r'\d{2}/\d{4}',month) and lrow[1]<=dt.date(int(month[3:]),int(month[:2]),1): raise ValueError('இந்த நூலகம் செயல்படவில்லை.')
-            c.execute("SELECT id,amount FROM receipt_bank_transactions WHERE id=ANY(%s) AND month_year=%s AND status='available' AND uploaded_at>=now()-interval '5 days' FOR UPDATE",(list(map(int,ids)),month))
-            trs=c.fetchall()
-            if len(trs)!=len(set(map(int,ids))): raise ValueError('UPI எண் ஏற்கனவே பயன்படுத்தப்பட்டுள்ளது அல்லது காலவரம்பு முடிந்துள்ளது.')
-            bank_total=sum((Decimal(str(r[1])) for r in trs),Decimal('0'))
-            if total != bank_total: raise ValueError(f'தொகை பொருந்தவில்லை. UPI மொத்தம் ₹{bank_total}; இனங்களின் மொத்தம் ₹{total}.')
-            c.execute("SELECT id,security_amount,annual_amount,newspaper_amount FROM library_receipts WHERE library_name=%s AND month_year=%s AND status='pending' FOR UPDATE",(lib,month))
-            old=c.fetchone()
-            if old:
-                rid=old[0]; security+=Decimal(str(old[1])); annual+=Decimal(str(old[2])); newspaper+=Decimal(str(old[3])); total=security+annual+newspaper+ (bank_total - (security+annual+newspaper))
-                # The category figures are cumulative; require this submission's category increment to match this batch.
-                c.execute("UPDATE library_receipts SET security_amount=%s,annual_amount=%s,newspaper_amount=%s,total_amount=total_amount+%s WHERE id=%s",(security,annual,newspaper,bank_total,rid))
-            else:
-                c.execute("INSERT INTO library_receipts(library_name,month_year,security_amount,annual_amount,newspaper_amount,total_amount,status,created_by) VALUES(%s,%s,%s,%s,%s,%s,'pending',%s) RETURNING id",(lib,month,security,annual,newspaper,bank_total,session.get('librarian_email','Librarian')))
-                rid=c.fetchone()[0]
-            for tid in ids:
-                c.execute("UPDATE receipt_bank_transactions SET status='reserved',library_name=%s,receipt_id=%s WHERE id=%s",(lib,rid,int(tid)))
-    try: db.run(save)
-    except Exception as e: return jsonify(success=False,message=str(e)),400
-    return jsonify(success=True,message='பதிவு சேமிக்கப்பட்டது. Admin ஒப்புதல் நிலுவையில் உள்ளது.')
-
 _PENDING_SQL = ("SELECT r.*, COALESCE(json_agg(json_build_object('upi',t.upi_number,'amount',t.amount,'date',t.transaction_date)) "
                 "FILTER(WHERE t.id IS NOT NULL),'[]') transactions FROM library_receipts r "
                 "LEFT JOIN receipt_bank_transactions t ON t.receipt_id=r.id WHERE {where} "
@@ -269,13 +234,40 @@ def delete_receipt(rid):
         with conn.cursor() as c:
             c.execute('SELECT library_name,month_year,total_amount FROM library_receipts WHERE id=%s FOR UPDATE',(rid,)); row=c.fetchone()
             if not row: raise ValueError('பதிவு கிடைக்கவில்லை.')
+            c.execute("SELECT e.id,e.prev FROM receipt_entries e JOIN library_receipts r ON r.id=e.receipt_id "
+                      "WHERE r.id=%s AND r.status='pending' ORDER BY e.id DESC LIMIT 1",(rid,))
+            last=c.fetchone()
+            if last and last[1] and last[1].get('status')=='approved':   # முன்பு ஒப்புதல் பெற்ற பகுதியைக் காக்க
+                _undo_entry(c,rid,last[0],last[1])
+                _audit(c,'delete_receipt',f'{row[0]} / {row[1]} கடைசிச் செலுத்தல் மட்டும்; காரணம்: {reason}')
+                return row[0],row[1]
             c.execute("UPDATE receipt_bank_transactions SET status='available',library_name=NULL,receipt_id=NULL,uploaded_at=now() WHERE receipt_id=%s",(rid,))
             c.execute('DELETE FROM library_receipts WHERE id=%s',(rid,))
+            _drop_free_test_upis(c)
             _audit(c,'delete_receipt',f'{row[0]} / {row[1]} ₹{row[2]}; காரணம்: {reason}')
             return row[0],row[1]
     try: lib,month=db.run(work)
     except ValueError as e: return jsonify(success=False,message=str(e)),400
     return jsonify(success=True,message=f'{lib} — {month} வரவினப் பதிவு அழிக்கப்பட்டது.')
+
+@receipts.post('/receipts/admin/purge-test')
+def purge_test():
+    """சோதனை நூலகத்தின் வரவினம் / ரசீது / ரொக்கப் பதிவேட்டுத் தரவுகளை மட்டும் அழித்தல்."""
+    if not _admin(): return jsonify(success=False,message='Admin அனுமதி தேவை'),403
+    def work(conn):
+        with conn.cursor() as c:
+            tests='SELECT name FROM libraries WHERE is_test'
+            for tb in ('cash_receipts','cash_entries','cash_opening'):
+                c.execute(f'DELETE FROM {tb} WHERE library_name IN ({tests})')
+            # முன்பு சோதனையில் பயன்படுத்திய உண்மையான UPI எண்கள் விடுவிக்கப்படும்
+            c.execute(f"UPDATE receipt_bank_transactions SET status='available',library_name=NULL,receipt_id=NULL,entry_id=NULL,uploaded_at=now() WHERE library_name IN ({tests})")
+            _drop_free_test_upis(c)
+            c.execute(f'DELETE FROM library_receipts WHERE library_name IN ({tests})')
+            n=c.rowcount
+            _audit(c,'purge_test',f'சோதனைப் பதிவுகள் அழிப்பு: {n}')
+            return n
+    n=db.run(work)
+    return jsonify(success=True,message=f'சோதனைப் பதிவுகள் அழிக்கப்பட்டன (வரவினப் பதிவுகள்: {n}).')
 
 @receipts.post('/receipts/admin/delete-transaction/<int:tid>')
 def release_transaction(tid):
@@ -362,7 +354,7 @@ def window_save():
     except ValueError as e:
         return jsonify(success=False,message=str(e) if 'MM/YYYY' in str(e) else 'தேதிகளைச் சரியாகத் தேர்ந்தெடுக்கவும்.'),400
     if b < a: return jsonify(success=False,message='“வரை” தேதி “முதல்” தேதிக்கு முன்னதாக இருக்கக் கூடாது.'),400
-    if not db.fetch_one("SELECT 1 FROM receipt_bank_transactions WHERE month_year=%s LIMIT 1",(month,)):
+    if not db.fetch_one("SELECT 1 FROM receipt_bank_transactions WHERE month_year=%s AND upi_number NOT LIKE 'T%%' LIMIT 1",(month,)):
         return jsonify(success=False,message=f'{month} மாத வங்கி பாஸ்புத்தகம் இன்னும் பதிவேற்றப்படவில்லை. முதலில் பதிவேற்றவும்.'),400
     db.execute("INSERT INTO receipt_entry_windows(month_year,start_date,end_date) VALUES(%s,%s,%s) "
                "ON CONFLICT(month_year) DO UPDATE SET start_date=EXCLUDED.start_date,end_date=EXCLUDED.end_date,set_at=now()",(month,a,b))
@@ -399,11 +391,17 @@ def validatePaymentWithBank(utr, lib=None):
     """UPI எண் -> தேதி + தொகை (நூலகர் 'சரி' என உறுதி செய்ய)."""
     if not _can_use(): return _fail('உள்நுழைவு தேவை')
     utr=re.sub(r'\D','',str(utr or ''))
+    if _test_mode(str(lib or '').strip()):
+        if not re.fullmatch(r'\d{1,12}',utr): return _fail('UPI எண்ணை உள்ளிடவும் (1 முதல் 12 இலக்கம்).')
+        if db.fetch_one("SELECT 1 FROM receipt_bank_transactions WHERE upi_number=%s AND status<>'available'",('T'+utr,)):
+            return _fail('இந்த UPI எண் ஏற்கனவே பதிவு செய்யப்பட்டுள்ளது.')
+        t=_today()
+        return {'success':True,'upi':utr,'amount':float(TEST_AMOUNT),'date':t.isoformat(),'name':'சோதனை','month':f'{t.month:02d}/{t.year}'}
     if not re.fullmatch(r'\d{11,12}',utr): return _fail('சரியான 11 அல்லது 12 இலக்க UPI எண்ணை உள்ளிடவும்.')
     r=db.fetch_one("SELECT id,month_year,to_char(transaction_date,'YYYY-MM-DD') d,amount,payer_name,status,library_name FROM receipt_bank_transactions WHERE upi_number=%s",(utr,))
     if not r: return _fail('இந்த UPI எண் வங்கிப் பாஸ்புத்தகத்தில் கிடைக்கவில்லை. எண்ணைச் சரிபார்க்கவும்; புதிய பாஸ்புத்தகம் Admin ஏற்றிய பின் மீண்டும் முயலவும்.')
-    if r['status']=='used' or (r['status']=='reserved' and r['library_name']!=lib):
-        return _fail('இந்த UPI எண் ஏற்கனவே ஒரு நூலகத்தால் பயன்படுத்தப்பட்டுள்ளது.')
+    if r['status']!='available':
+        return _fail('இந்த UPI எண் ஏற்கனவே பதிவு செய்யப்பட்டுள்ளது.')
     return {'success':True,'upi':utr,'amount':float(r['amount']),'date':r['d'],'name':r['payer_name'] or '','month':r['month_year']}
 
 def getReceiptStockInfo(lib):
@@ -412,41 +410,73 @@ def getReceiptStockInfo(lib):
     r=db.fetch_one("SELECT count(*) c FROM library_receipts WHERE library_name=%s AND book_stock>0",(str(lib or ''),))
     return {'success':True,'first':(r['c']==0)}
 
+def _test_exempt(cur, lib):
+    """சோதனை நூலகம் + Admin / சோதனை உள்நுழைவு: கால வரம்பு இல்லை."""
+    if _admin(): return True
+    if not session.get('tester'): return False
+    cur.execute('SELECT is_test FROM libraries WHERE name=%s', (lib,))
+    r = cur.fetchone()
+    return bool(r and r[0])
+
+TEST_AMOUNT = 1000      # சோதனை நூலகம்: எந்த UPI எண்ணுக்கும்
+
+def _test_mode(lib):
+    """Admin / சோதனை உள்நுழைவில் சோதனை நூலகம். இதன் UPI எண்கள் 'T' முன்னொட்டுடன் — உண்மையான எண்களைத் தொடாது."""
+    if not (_admin() or session.get('tester')): return False
+    return bool(db.fetch_one('SELECT 1 FROM libraries WHERE name=%s AND is_test', (lib,)))
+
+def _drop_free_test_upis(cur):
+    cur.execute("DELETE FROM receipt_bank_transactions WHERE upi_number LIKE 'T%%' AND status='available'", ())
+
+def _undo_entry(c, rid, eid, prev):
+    """ஒரு செலுத்தலை (entry) மட்டும் நீக்கி முந்தைய நிலையை மீட்டல்."""
+    c.execute("UPDATE receipt_bank_transactions SET status='available',library_name=NULL,receipt_id=NULL,entry_id=NULL WHERE entry_id=%s",(eid,))
+    if prev is None:
+        c.execute('DELETE FROM library_receipts WHERE id=%s',(rid,))
+    else:
+        c.execute('DELETE FROM receipt_entries WHERE id=%s',(eid,))
+        c.execute("SELECT string_agg(quote_ident(column_name),',') FROM information_schema.columns "
+                  "WHERE table_schema=current_schema() AND table_name='library_receipts' AND column_name<>'id'")
+        cols=c.fetchone()[0]
+        c.execute(f'UPDATE library_receipts SET ({cols})=(SELECT {cols} FROM jsonb_populate_record(NULL::library_receipts,%s::jsonb)) WHERE id=%s',
+                  (json.dumps(prev),rid))
+    _drop_free_test_upis(c)
+
+def _check_window(cur, lib, month):
+    if _test_exempt(cur, lib): return
+    cur.execute('SELECT start_date,end_date FROM receipt_entry_windows WHERE month_year=%s', (month,))
+    werr = _window_error(month, cur.fetchone())
+    if werr: raise ValueError(werr)
+
 def saveOrUpdateReceipt(data):
     if not _can_use(): return _fail('உள்நுழைவு தேவை')
     data=data or {}
     lib=str(data.get('libraryName') or '').strip()
     mode=str(data.get('mode') or '').strip()
     if mode not in ('income','usage'): return _fail('பதிவு வகையைத் தேர்வு செய்யவும்.')
-    try:
-        visitors,issues,usage,stock=_int(data.get('visitors')),_int(data.get('issues')),_int(data.get('usage')),_int(data.get('stock'))
-        heads={k:_int(data.get(k)) for k in ('deposit','subscription','lateFee','bookFine','oldPaperSale','oldBookSale','patron','chiefPatron','donor','otherIncome')}
+    try: visitors,issues,usage,stock=_int(data.get('visitors')),_int(data.get('issues')),_int(data.get('usage')),_int(data.get('stock'))
     except ValueError as e: return _fail(str(e))
-    if min(visitors,issues,usage,stock)<=0: return _fail('வாசகர், நூலிரவல், நூல்கள் பயன்பாடு, நூல் இருப்பு ஆகியவை 0-ஐ விட அதிகமாக இருக்க வேண்டும்.')
     utrs=[]
     if mode=='income':
         raw=data.get('utrs') or re.split(r'[,\s]+',str(data.get('utr') or ''))
         utrs=list(dict.fromkeys(re.sub(r'\D','',str(x)) for x in raw if re.sub(r'\D','',str(x))))
         if not utrs: return _fail('UPI எண்ணைச் சரிபார்த்து உறுதி செய்யவும்.')
-    else:
-        heads={k:0 for k in heads}
-    total=sum(heads.values())
-    multiples_ok=False; stat={k:None for k in STAT_COLS}
-    if mode=='income':
-        merr=_multiples_error(lib,heads['deposit'],heads['patron'],heads['chiefPatron'],heads['donor'])
-        if merr:
-            if not _admin(): return _fail(merr)      # நூலகர்: Admin-ஐத் தொடர்பு கொள்ள வேண்டும்
-            multiples_ok=True                         # Admin: மடங்கல்லாத தொகையை ஏற்கலாம் (பிழைப் பட்டியலில் வராது)
-            viol=_violating_keys(lib,heads['deposit'],heads['patron'],heads['chiefPatron'],heads['donor'])
-            try: stat=_stat_counts(data.get('statCounts'),viol)
-            except ValueError as e:
-                return {'success':False,'message':str(e),'needStats':[{'key':k,'label':STAT_LABELS[k],'amount':{'security_amount':heads['deposit'],'patron':heads['patron'],'chief_patron':heads['chiefPatron'],'donor':heads['donor']}[k]} for k in viol]}
+
+    test=_test_mode(lib)
+    if test: utrs=['T'+u for u in utrs]
+
     def save(conn):
         with conn.cursor() as c:
-            c.execute('SELECT 1 FROM libraries WHERE name=%s',(lib,))
-            if not c.fetchone(): raise ValueError('நூலகம் கிடைக்கவில்லை.')
-            trs=[]
+            c.execute('SELECT inactive_from FROM libraries WHERE name=%s FOR UPDATE',(lib,))     # ரசீது எண் மோதல் தவிர்க்க
+            lrow=c.fetchone()
+            if not lrow: raise ValueError('நூலகம் கிடைக்கவில்லை.')
+            trs=[]; receipts=[]
             if mode=='income':
+                if test:
+                    t0=_today()
+                    for u in utrs:
+                        c.execute("INSERT INTO receipt_bank_transactions(month_year,transaction_date,upi_number,payer_name,amount) VALUES(%s,%s,%s,'சோதனை',%s) "
+                                  "ON CONFLICT (upi_number) DO NOTHING",(f'{t0.month:02d}/{t0.year}',t0,u,TEST_AMOUNT))
                 c.execute('SELECT id,upi_number,amount,month_year,status,library_name,transaction_date FROM receipt_bank_transactions WHERE upi_number=ANY(%s) FOR UPDATE',(utrs,))
                 trs=c.fetchall()
                 if len(trs)!=len(utrs): raise ValueError('ஒரு UPI எண் வங்கிப் பாஸ்புத்தகத்தில் இல்லை.')
@@ -454,41 +484,129 @@ def saveOrUpdateReceipt(data):
                 if len(months)!=1: raise ValueError('வெவ்வேறு மாத UPI எண்களை ஒரே பதிவில் சேர்க்க முடியாது.')
                 month=months.pop()
                 for t in trs:
-                    if t[4]=='used' or (t[4]=='reserved' and t[5]!=lib): raise ValueError(f'UPI {t[1]} ஏற்கனவே பயன்படுத்தப்பட்டுள்ளது.')
-                bank=sum((Decimal(str(t[2])) for t in trs),Decimal('0'))
-                if bank!=Decimal(total): raise ValueError(f'தொகை பொருந்தவில்லை. UPI மொத்தம் ₹{bank}; இனங்களின் மொத்தம் ₹{total}.')
-                pdate=min(t[6] for t in trs)
+                    if t[4]!='available': raise ValueError(f'UPI {t[1]} ஏற்கனவே பதிவு செய்யப்பட்டுள்ளது.')
             else:
-                month=_prev_month(); pdate=None
-            if not _admin():
-                c.execute('SELECT start_date,end_date FROM receipt_entry_windows WHERE month_year=%s',(month,))
-                werr=_window_error(month,c.fetchone())
-                if werr: raise ValueError(werr)
-            c.execute("SELECT inactive_from FROM libraries WHERE name=%s",(lib,))
-            inf=c.fetchone()[0]
+                month=_prev_month()
+            _check_window(c,lib,month)
+            inf=lrow[0]
             if inf and inf<=dt.date(int(month[3:]),int(month[:2]),1): raise ValueError(f'இந்த நூலகம் {inf.strftime("%d/%m/%Y")} முதல் செயல்படவில்லை; {month} மாதத்திற்குப் பதிவு செய்ய இயலாது.')
-            c.execute('SELECT id,status FROM library_receipts WHERE library_name=%s AND month_year=%s FOR UPDATE',(lib,month))
-            old=c.fetchone()
-            if old and old[1]=='approved': raise ValueError(f'{month} மாதப் பதிவு ஏற்கனவே ஒப்புதல் பெற்றுள்ளது. மாற்ற Admin-ஐ அணுகவும்.')
-            vals=(heads['deposit'],heads['subscription'],heads['oldPaperSale'],total,mode,heads['lateFee'],heads['bookFine'],heads['oldBookSale'],heads['patron'],heads['chiefPatron'],heads['donor'],heads['otherIncome'],pdate,visitors,issues,usage,stock)
+            c.execute('SELECT to_jsonb(r) FROM library_receipts r WHERE library_name=%s AND month_year=%s FOR UPDATE',(lib,month))
+            row=c.fetchone(); old=row[0] if row else None
+            if mode=='usage' and old:
+                if old['mode']=='income': raise ValueError(f'{month} மாதப் புள்ளி விவரம் ஏற்கனவே பதிவாகியுள்ளது.')
+                if old['status']=='approved': raise ValueError(f'{month} மாதப் பதிவு ஏற்கனவே ஒப்புதல் பெற்றுள்ளது. மாற்ற Admin-ஐ அணுகவும்.')
+
+            # புள்ளி விவரம் மாதத்திற்கு ஒருமுறை மட்டும்
+            stats=(visitors,issues,usage,stock)
+            if mode=='income' and old and (old['book_stock'] or 0)>0:
+                stats=(old['visitors'],old['issues'],old['book_usage'],old['book_stock'])
+            elif min(stats)<=0:
+                raise ValueError('வாசகர், நூலிரவல், நூல்கள் பயன்பாடு, நூல் இருப்பு ஆகியவை 0-ஐ விட அதிகமாக இருக்க வேண்டும்.')
+
+            heads={k:0 for k,_,_ in receipt_numbers.HEADS}
+            multiples_ok=False; stat={k:None for k in STAT_COLS}
+            if mode=='income':
+                receipts=receipt_numbers.check_receipts(data.get('receipts'),receipt_numbers.load_rows(c,lib),_today(),free=test)
+                heads=receipt_numbers.totals(receipts)
+                bank=sum((Decimal(str(t[2])) for t in trs),Decimal('0'))
+                total=sum(heads.values())
+                if bank!=Decimal(total): raise ValueError(f'தொகை பொருந்தவில்லை. UPI மொத்தம் ₹{bank}; ரசீதுகளின் மொத்தம் ₹{total}.')
+                batch={'security_amount':heads['deposit'],'patron':heads['patron'],'chief_patron':heads['chiefPatron'],'donor':heads['donor']}
+                merr=_multiples_error(lib,heads['deposit'],heads['patron'],heads['chiefPatron'],heads['donor'])
+                if merr:
+                    if not _admin(): raise ValueError(merr)
+                    multiples_ok=True
+                    viol=_violating_keys(lib,heads['deposit'],heads['patron'],heads['chiefPatron'],heads['donor'])
+                    try: stat=_stat_counts(data.get('statCounts'),viol)
+                    except ValueError as e:
+                        raise _NeedStats(str(e),[{'key':k,'label':STAT_LABELS[k],'amount':batch[k]} for k in viol])
+                if old:                                        # Admin நிர்ணயித்த எண்ணிக்கை இருந்தால் கூட்டுத்தொகை
+                    units=dict(_rates(),security_amount=_lib_fee(lib))
+                    for k,col in STAT_COLS.items():
+                        if old.get(col) is None and stat[k] is None: continue
+                        def count(v,amt):
+                            if v is not None: return Decimal(str(v))
+                            return Decimal(str(amt or 0))/units[k] if units[k] else Decimal(0)
+                        stat[k]=(count(old.get(col),old.get(k))+count(stat[k],batch[k])).quantize(Decimal('0.01'))
+
+            keep=old if (old and old['mode']=='income') else {}
+            amounts={col:Decimal(str(keep.get(col) or 0))+heads[k] for k,_,col in receipt_numbers.HEADS}
+            pdates=[t[6] for t in trs]
+            if keep.get('payment_date'): pdates.append(dt.date.fromisoformat(keep['payment_date']))
+            fields=dict(amounts,total_amount=sum(amounts.values()),mode=mode,payment_date=min(pdates) if pdates else None,
+                        visitors=stats[0],issues=stats[1],book_usage=stats[2],book_stock=stats[3],
+                        multiples_ok=multiples_ok or bool(keep.get('multiples_ok')),
+                        status='pending',approved_by=None,approved_at=None)
+            fields.update({STAT_COLS[k]:stat[k] for k in STAT_COLS})
+            if keep.get('payment_dates'):
+                fields['payment_dates']=','.join([keep['payment_dates']]+[t[6].isoformat() for t in trs])
+            names=list(fields)
             if old:
-                rid=old[0]; action='updated'
-                c.execute("UPDATE receipt_bank_transactions SET status='available',library_name=NULL,receipt_id=NULL WHERE receipt_id=%s",(rid,))
-                c.execute("UPDATE library_receipts SET security_amount=%s,annual_amount=%s,newspaper_amount=%s,total_amount=%s,mode=%s,late_fee=%s,book_fine=%s,old_book_sale=%s,patron=%s,chief_patron=%s,donor=%s,other_income=%s,payment_date=%s,visitors=%s,issues=%s,book_usage=%s,book_stock=%s,multiples_ok=%s WHERE id=%s",vals+(multiples_ok,rid))
+                rid=old['id']; action='updated'
+                c.execute('UPDATE library_receipts SET '+','.join(n+'=%s' for n in names)+' WHERE id=%s',[fields[n] for n in names]+[rid])
             else:
-                action='saved'
-                c.execute("INSERT INTO library_receipts(library_name,month_year,security_amount,annual_amount,newspaper_amount,total_amount,mode,late_fee,book_fine,old_book_sale,patron,chief_patron,donor,other_income,payment_date,visitors,issues,book_usage,book_stock,status,created_by,multiples_ok) VALUES(%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,'pending',%s,%s) RETURNING id",(lib,month)+vals+(session.get('librarian_email','Librarian'),multiples_ok))
+                rid=None; action='saved'
+                names+=['library_name','month_year','created_by']
+                fields.update(library_name=lib,month_year=month,created_by=session.get('librarian_email','Librarian'))
+                c.execute('INSERT INTO library_receipts('+','.join(names)+') VALUES('+','.join(['%s']*len(names))+') RETURNING id',[fields[n] for n in names])
                 rid=c.fetchone()[0]
-            c.execute('UPDATE library_receipts SET stat_members=%s,stat_patrons=%s,stat_chief_patrons=%s,stat_donors=%s WHERE id=%s',(stat['security_amount'],stat['patron'],stat['chief_patron'],stat['donor'],rid))
-            for t in trs:
-                c.execute("UPDATE receipt_bank_transactions SET status='reserved',library_name=%s,receipt_id=%s WHERE id=%s",(lib,rid,t[0]))
-            return rid,month,action
-    try: rid,month,action=db.run(save)
+            if mode=='income':
+                c.execute('INSERT INTO receipt_entries(receipt_id,prev) VALUES(%s,%s) RETURNING id',(rid,json.dumps(old) if old else None))
+                eid=c.fetchone()[0]
+                receipt_numbers.insert_receipts(c,lib,month,rid,eid,receipts)
+                for t in trs:
+                    c.execute("UPDATE receipt_bank_transactions SET status='reserved',library_name=%s,receipt_id=%s,entry_id=%s WHERE id=%s",(lib,rid,eid,t[0]))
+            return rid,month,action,sum(heads.values())
+    try: rid,month,action,total=db.run(save)
+    except _NeedStats as e: return {'success':False,'message':str(e),'needStats':e.need}
     except ValueError as e: return _fail(str(e))
     except Exception:
         current_app.logger.exception('saveOrUpdateReceipt')
         return _fail('சேமிக்க முடியவில்லை. மீண்டும் முயலவும்.')
     return {'success':True,'row':rid,'month':month,'total':total,'action':action}
+
+
+class _NeedStats(Exception):
+    def __init__(self, msg, need):
+        super().__init__(msg); self.need = need
+
+
+def getReceiptNumberInfo(lib, month=''):
+    """பாப்-அப்புக்கு: ஏற்கனவே உள்ள ரசீது எண்கள், இம்மாதப் பதிவு, புள்ளி விவரம் பதிவானதா."""
+    if not _can_use(): return _fail('உள்நுழைவு தேவை')
+    lib=str(lib or '').strip(); month=str(month or '').strip()
+    rows=db.fetch_all("SELECT series,first_no,last_no,to_char(rdate,'YYYY-MM-DD') AS date,month_year,heads,entry_id FROM cash_receipts WHERE library_name=%s ORDER BY series,first_no",(lib,))
+    rec=db.fetch_one('SELECT id,status,book_stock,total_amount FROM library_receipts WHERE library_name=%s AND month_year=%s',(lib,month))
+    last=db.fetch_one("""SELECT e.id,r.month_year,
+        (SELECT string_agg(CASE WHEN c.series='L' THEN 'கா.க. ' ELSE '' END || c.first_no, ', ' ORDER BY c.series,c.first_no) FROM cash_receipts c WHERE c.entry_id=e.id) numbers,
+        (SELECT COALESCE(sum(amount),0) FROM receipt_bank_transactions t WHERE t.entry_id=e.id) amount
+        FROM receipt_entries e JOIN library_receipts r ON r.id=e.receipt_id
+        WHERE r.library_name=%s AND r.status='pending' ORDER BY e.id DESC LIMIT 1""",(lib,))
+    return {'success':True,'today':_today().isoformat(),'rate':10 if 'மாவட்ட மைய' in lib else 5,'free':_test_mode(lib),'fee':float(_lib_fee(lib)),
+            'receipts':[dict(r) for r in rows],'hasStats':bool(rec and rec['book_stock']>0),
+            'status':rec['status'] if rec else '','total':float(rec['total_amount']) if rec else 0,
+            'undo':{'month':last['month_year'],'numbers':last['numbers'],'amount':float(last['amount'])} if last else None}
+
+
+def undoReceiptEntry(lib, month):
+    """நிலுவையில் உள்ள கடைசிப் பதிவை (UPI + ரசீதுகள்) ரத்து செய்தல்; அதே எண்கள் மீண்டும் கிடைக்கும்."""
+    if not _can_use(): return _fail('உள்நுழைவு தேவை')
+    lib=str(lib or '').strip(); month=str(month or '').strip()
+    def work(conn):
+        with conn.cursor() as c:
+            c.execute('SELECT 1 FROM libraries WHERE name=%s FOR UPDATE',(lib,))
+            c.execute('SELECT id,status FROM library_receipts WHERE library_name=%s AND month_year=%s FOR UPDATE',(lib,month))
+            rec=c.fetchone()
+            if not rec or rec[1]!='pending': raise ValueError('ரத்து செய்ய நிலுவைப் பதிவு இல்லை.')
+            _check_window(c,lib,month)
+            c.execute('SELECT id,prev FROM receipt_entries WHERE receipt_id=%s ORDER BY id DESC LIMIT 1',(rec[0],))
+            e=c.fetchone()
+            if not e: raise ValueError('இந்தப் பதிவை Admin மட்டுமே அழிக்க முடியும்.')
+            eid,prev=e
+            _undo_entry(c,rec[0],eid,prev)
+    try: db.run(work)
+    except ValueError as e: return _fail(str(e))
+    return {'success':True,'message':'கடைசிப் பதிவு ரத்து செய்யப்பட்டது.'}
 
 
 # ------------------------------------------------------------------
@@ -1037,6 +1155,8 @@ def getReceiptAcknowledgement(libraryName, monthYear):
 def getReceiptWindow():
     """நூலகர் திரைக்கு: வரவினப் பதிவுக் காலம் (Admin அமைத்தது)."""
     if not _can_use(): return _fail('உள்நுழைவு தேவை')
+    if session.get('tester'):      # சோதனை உள்நுழைவு: படிவம் எப்போதும் திறக்கும் (பிற நூலகங்களுக்குச் சேமிப்பில் வரம்பு உண்டு)
+        return dict(window_info(), success=True, state='open')
     return dict(window_info(), success=True)
 
 
@@ -1287,4 +1407,4 @@ def approved_edit(rid):
 
 
 def register_rpc(RPC):
-    for f in (getReceiptWindow,validatePaymentWithBank,getReceiptStockInfo,saveOrUpdateReceipt,getApprovedReceiptMonths,getReceiptAcknowledgement,getReceiptRules): RPC[f.__name__]=f
+    for f in (getReceiptWindow,validatePaymentWithBank,getReceiptStockInfo,saveOrUpdateReceipt,getApprovedReceiptMonths,getReceiptAcknowledgement,getReceiptRules,getReceiptNumberInfo,undoReceiptEntry): RPC[f.__name__]=f

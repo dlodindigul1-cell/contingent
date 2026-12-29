@@ -28,7 +28,7 @@ async function rpc(name, args) {
 const say = t => $('msg').textContent = t;
 const EXP = ['மின் கட்டணம்','குடிநீர் வரி','அஞ்சல் செலவினம்','நகல் எடுத்த செலவினம்','பேருந்து கட்டணம்','போக்குவரத்துக் கட்டணம்','வைஃபை / தொலைபேசி கட்டணம்','எழுதுபொருள்','பதிவேடு','மின்சாதனம்','நுகர்பொருள்','இதரச் செலவினம்'];
 let d, e, draft = [], asking = false, rdate = '', rstart = '';
-const noText = v => v.first_no === v.last_no ? String(v.first_no) : v.first_no + ' முதல் ' + v.last_no + ' வரை';
+const noText = v => (v.series === 'L' ? 'கா.க. ' : '') + (v.first_no === v.last_no ? String(v.first_no) : v.first_no + ' முதல் ' + v.last_no + ' வரை');
 const headText = v => Object.entries(v.heads).map(([k, a]) => k + ' ₹' + a).join(' + ');
 const inp = (path, val, type) => '<input type="' + (type || 'text') + '" data-p="' + path + '" value="' + esc(val) + '">';
 // தனிப் பட்டியல் வரிகள்: தேதி, இனம், தொகை
@@ -48,7 +48,8 @@ function form() {
   if (d.pendingApproval) h += '<p class="bad">₹' + money(d.pendingApproval) + ' வரவினப் பதிவு Admin ஒப்புதலுக்கு நிலுவையில் உள்ளது. ஒப்புதலுக்குப் பின்னரே பதிவேடு தயாராகும்.</p>';
   h += '<h3>இதற்குண்டான ரசீதுப் பதிவுகளைச் செய்யுங்கள்</h3>';
   if (d.vouchers.length) h += table(['தேதி', 'ரசீது எண்', 'இனம்', 'தொகை ₹'], d.vouchers.flatMap(v => Object.entries(v.heads).map(([k, x]) => [dmy(v.date), noText(v), k, money(x)])));
-  h += '<fieldset><legend>ரசீது எண் ' + (d.nextNo || '(புதிய புத்தகம்)') + '</legend>';
+  if (!draft.length && !Object.values(d.left).some(v => v > 0)) h += '<p class="ok">ரசீதுகள் வரவினப் பதிவின்போதே பதிவாகிவிட்டன. இங்கு ரசீது எண் பதிவு செய்யத் தேவையில்லை.</p>';
+  else { h += '<fieldset><legend>ரசீது எண் ' + (d.nextNo || '(புதிய புத்தகம்)') + '</legend>';
   if (draft.length) h += table(['இனம்', 'தொகை ₹'], draft.map(x => [x.head, money(x.amt)]));
   if (asking) h += '<p><b>இந்த ரசீதில் வேறு தொகை சேர்க்க வேண்டுமா?</b></p><p><button id="more">ஆம், சேர்க்கவும்</button> <button id="done">இல்லை, ரசீதைப் பதிவு செய்</button></p>';
   else {
@@ -63,6 +64,7 @@ function form() {
     opt([['new', 'புதிய உறுப்பினர் (காப்பு ₹' + d.fee + ' + சந்தா ₹' + d.rate + ')'], ['old', 'பழைய உறுப்பினர் சந்தா (₹' + d.rate + ')']]) +
     '</select> எண்ணிக்கை <input type="number" id="rn" min="1" max="100"> <label><input type="checkbox" id="rs"> அனைவருக்கும் ஒரே ரசீது</label></p>' +
     '<p>தேதி <input type="date" id="bd"> ' + (d.nextNo ? '' : 'முதல் ரசீது எண் <input type="number" id="bb" min="1">') + ' <button id="radd">+ ரசீதுகள் சேர்</button></p></details>';
+  }
   if (d.items.length) h += '<p>அலுவலகத் தொகை நூலகத்துக்குக் கிடைத்த தேதி: ' + inp('office', e.office, 'date') + '</p>';
   h += '<p>சில்லறைச் செலவினத் தனிப் பட்டியல் மூலம் தொகை பெறப்பட்டதா? <select data-p="separate">' +
     [['', 'தேர்வு செய்க'], ['no', 'இல்லை'], ['yes', 'ஆம்']].map(o => '<option value="' + o[0] + '"' + (e.separate === o[0] ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select></p>';
