@@ -506,7 +506,7 @@ def saveOrUpdateReceipt(data):
             heads={k:0 for k,_,_ in receipt_numbers.HEADS}
             multiples_ok=False; stat={k:None for k in STAT_COLS}
             if mode=='income':
-                receipts=receipt_numbers.check_receipts(data.get('receipts'),receipt_numbers.load_rows(c,lib),_today(),free=test)
+                receipts=receipt_numbers.check_receipts(data.get('receipts'),receipt_numbers.load_rows(c,lib),_today())
                 heads=receipt_numbers.totals(receipts)
                 bank=sum((Decimal(str(t[2])) for t in trs),Decimal('0'))
                 total=sum(heads.values())
@@ -1454,6 +1454,10 @@ def editSavedReceipt(lib, cid, date, heads):
             for pid, prev in c.fetchall():
                 for col, d in diff.items(): prev[col] = float(prev.get(col) or 0) + d
                 c.execute('UPDATE receipt_entries SET prev=%s WHERE id=%s', (json.dumps(prev), pid))
+            # ரசீது எண் வரிசைப்படியே நாளும் இருக்க வேண்டும் (அதே புத்தகத்தில்)
+            c.execute('SELECT 1 FROM cash_receipts o, cash_receipts me WHERE me.id=%s AND o.id<>me.id AND o.library_name=me.library_name AND o.series=me.series '
+                      'AND (o.first_no-1)/100=(me.first_no-1)/100 AND ((o.first_no<me.first_no AND o.rdate>%s) OR (o.first_no>me.first_no AND o.rdate<%s))', (int(cid), day, day))
+            if c.fetchone(): raise ValueError('ரசீது நாள், முன் / பின் ரசீதுகளின் நாள் வரிசையுடன் பொருந்தவில்லை.')
             names = {receipt_numbers.CASH_NAME[k]: v for k, v in new.items()}
             c.execute('UPDATE cash_receipts SET heads=%s, rdate=%s WHERE id=%s', (json.dumps(names, ensure_ascii=False), day, int(cid)))
     try: db.run(work)

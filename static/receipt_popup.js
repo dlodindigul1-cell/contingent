@@ -48,6 +48,22 @@ function rcCard(body, ok, cancel) {
 }
 const rcTell = msg => rcCard(String(msg));
 
+/* அதே புத்தகத்தில் முந்தைய / பிந்தைய எண்களின் நாள்களே இந்த ரசீதின் நாள் வரம்பு */
+function rcDateRange(series, no) {
+  const book = n => Math.floor((n - 1) / 100);
+  const all = rcInfo.receipts.map(r => [r.series, r.first_no, r.date]).concat(rcList.map(r => [r.series, r.no, r.date]))
+    .filter(([s, n]) => s === series && n !== no && book(n) === book(no));
+  return {min: all.filter(x => x[1] < no).map(x => x[2]).sort().pop() || '',
+    max: all.filter(x => x[1] > no).map(x => x[2]).sort()[0] || rcInfo.today};
+}
+
+function rcDateError(series, no, date) {
+  const r = rcDateRange(series, no);
+  if (r.min && date < r.min) return 'ரசீது எண் ' + no + '-இன் நாள் ' + rcDmy(r.min) + ' அல்லது அதற்குப் பிந்தைய நாளாக இருக்க வேண்டும்.';
+  if (date > r.max) return 'ரசீது எண் ' + no + '-இன் நாள் ' + rcDmy(r.max) + '-க்குப் பின் இருக்கக் கூடாது.';
+  return '';
+}
+
 function rcCall(name, args, ok) {
   const run = google.script.run.withSuccessHandler(ok).withFailureHandler(e => rcTell('சர்வர் பிழை: ' + e.message));
   run[name](...args);
@@ -197,6 +213,9 @@ function rcShowNo() {
   const used = rcInfo.receipts.filter(r => r.series === series).map(r => r.last_no).concat(rcList.filter(r => r.series === series).map(r => r.no));
   inp.value = next || (used.length ? Math.max(...used) + 1 : '');
   inp.readOnly = !!next;
+  const date = rcEl('rcDate'), limit = () => { const r = rcDateRange(series, Number(inp.value)); date.min = r.min; date.max = r.max; if (r.min && date.value < r.min) date.value = r.min; };
+  inp.onchange = limit;
+  limit();
   inp.placeholder = next ? '' : 'ரசீது எண்ணை உள்ளிடவும்';
 }
 
@@ -256,6 +275,7 @@ function rcBind() {
     if (rcTaken(series, no)) return rcTell('ரசீது எண் ' + no + ' ஏற்கனவே பதிவாகியுள்ளது.');
     const date = rcEl('rcDate').value, total = Number(rcEl('rcTotal').value);
     if (!date || date > rcInfo.today) return rcTell('ரசீது நாளைச் சரியாகத் தேர்ந்தெடுக்கவும்.');
+    if (rcDateError(series, no, date)) return rcTell(rcDateError(series, no, date));
     if (!Number.isInteger(total) || total <= 0) return rcTell('ரசீது தொகையை முழு ரூபாயில் உள்ளிடவும்.');
     if (total > rcLeft()) return rcTell('ரசீதுத் தொகை மீதத் தொகை ₹' + rcLeft() + '-ஐ விட அதிகம்.');
     const last = Math.max(0, ...rcInfo.receipts.filter(r => r.series === series).map(r => r.last_no), ...rcList.filter(r => r.series === series).map(r => r.no));
@@ -288,6 +308,7 @@ function rcBind() {
   on('rcSave', 'onclick', () => {
     const st = rcStep, heads = st.series === 'L' ? {lateFee: st.total} : rcVals();
     if (!st.date || st.date > rcInfo.today) return rcTell('ரசீது நாளைச் சரியாகத் தேர்ந்தெடுக்கவும்.');
+    if (rcDateError(st.series, st.no, st.date)) return rcTell(rcDateError(st.series, st.no, st.date));
     if (rcSum(heads) !== st.total) return rcTell('விவரங்களின் கூடுதல் ரசீதுத் தொகையுடன் பொருந்தவில்லை.');
     if (st.editing) {
       return rcCard('ரசீது எண் ' + st.no + ' திருத்தத்தைச் சேமிக்கலாமா?', () => {

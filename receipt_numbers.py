@@ -27,9 +27,8 @@ def next_no(rows, series):
     return None
 
 
-def check_receipts(raw, existing, today, free=False):
-    """பாப்-அப் ரசீதுகளைச் சரிபார்த்து [{series,no,date,heads}] தரும். existing: ஏற்கனவே உள்ள ரசீதுகள்.
-    free=True (சோதனை நூலகம்): நாள் வரிசை மட்டும் கட்டாயமில்லை; தொடர் எண் கட்டாயம்."""
+def check_receipts(raw, existing, today):
+    """பாப்-அப் ரசீதுகளைச் சரிபார்த்து [{series,no,date,heads}] தரும். existing: ஏற்கனவே உள்ள ரசீதுகள்."""
     if not isinstance(raw, list) or not raw:
         raise ValueError('ரசீதுப் பதிவுகளைச் செய்யவும்.')
     if len(raw) > MAX_RECEIPTS:
@@ -58,7 +57,7 @@ def check_receipts(raw, existing, today, free=False):
         if any(r['series'] == series and r['first_no'] <= no <= r['last_no'] for r in rows):
             raise ValueError(f'ரசீது எண் {no} ஏற்கனவே பதிவாகியுள்ளது.')
         book = (no - 1) // 100
-        for r in ([] if free else rows):
+        for r in rows:
             if r['series'] != series or (r['first_no'] - 1) // 100 != book:
                 continue
             if (r['last_no'] < no and date < r['rdate']) or (r['first_no'] > no and date > r['rdate']):

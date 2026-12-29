@@ -11,7 +11,7 @@ fieldset{border:1px solid #cbd5e1;border-radius:8px;margin:10px 0}</style></head
 <input id="lib" list="libs" placeholder="நூலகம்" size="34"><datalist id="libs"></datalist> <input id="m" type="month">
 <button id="go">மாதம் காட்டு</button> <select id="fy"></select> <button id="year">ஆண்டு காட்டு</button><p><button id="delMonth" style="background:#b91c1c">🗑 இந்த மாதப் பதிவை அழி (ரசீது எண்…)</button> <button id="delOpening" style="background:#b91c1c">🗑 ஆரம்ப இருப்பை அழி</button></p>{% if is_admin %}<p><b>ரொக்கப் பதிவேடு, பட்டுவாடாப் பதிவேடு ஆரம்பக் காலம்:</b> <select id="sm"></select> <select id="sy"></select> <button id="ssave">நிர்ணயம் செய்</button></p>{% endif %}<p id="msg"></p></div>
 <div class="card" id="form" hidden></div><div class="card" id="check" hidden></div><div class="card" id="pages" hidden></div>
-<p style="text-align:center"><button id="pdf" hidden>📥 PDF பதிவிறக்கு (A4 Landscape)</button></p>
+<p style="text-align:center"><button id="pdf" hidden>📥 PDF பதிவிறக்கு (A4 Landscape)</button></p><p style="text-align:center"><a href="{{ '/admin' if is_admin else '/' }}" style="display:inline-block;padding:9px 24px;border:1px solid #174a78;border-radius:6px;background:#fff;color:#174a78;text-decoration:none;font-weight:700">🏠 முகப்பிற்கு</a></p>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script>
