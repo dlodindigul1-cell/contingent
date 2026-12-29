@@ -5,7 +5,7 @@
 body{font-family:'Noto Sans Tamil',Arial,sans-serif;background:#f4f6fa;color:#17243a;margin:0;padding:18px}
 .card{background:#fff;border-radius:12px;padding:16px;margin:0 auto 14px;max-width:1200px;box-shadow:0 2px 12px #0001;overflow:auto}
 select,input,button{padding:9px;font:inherit;border:1px solid #cbd5e1;border-radius:6px}button{background:#174a78;color:#fff;cursor:pointer}</style></head><body>
-<div class="card"><a href="{{ '/admin' if is_admin else '/' }}">← முகப்பு</a><h2>பட்டுவாடா பதிவேடு</h2>
+<div class="card"><a href="{{ '/admin' if is_admin else '/#home' }}">← முகப்பு</a><h2>பட்டுவாடா பதிவேடு</h2>
 <input id="lib" list="libs" placeholder="நூலகம்" size="34"><datalist id="libs"></datalist> <input id="m" type="month"> <button id="go">காட்டு</button>
 {% if is_admin %}<p>நாளிதழ் / வாடகை வங்கி வரவுத் தேதி (அனைத்து நூலகங்களுக்கும்): <input id="bd" type="date"> <button id="bsave">தேதியைச் சேமி</button></p>{% endif %}
 <p id="msg"></p></div>

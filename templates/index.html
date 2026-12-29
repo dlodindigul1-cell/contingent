@@ -776,7 +776,10 @@ table{max-width:100%}
 .dd.c1{background:#f1eafe!important;color:#5b21b6!important;border-color:#c4b0f5!important}
 .dd.c2{background:#e3f6ee!important;color:#046c4e!important;border-color:#9fd8c0!important}
 .dd.c4{background:#fbefe2!important;color:#8a3b0c!important;border-color:#e8c49c!important}
-.dd option{background:#fff;color:#111}
+.dd option{font-weight:700}
+.dd.c1 option{background:#f7f3ff;color:#5b21b6}
+.dd.c2 option{background:#effbf6;color:#046c4e}
+.dd.c4 option{background:#fdf6ee;color:#8a3b0c}
 .ddRow button.c3{background:#fce8f1!important;color:#9d174d!important;border:2px solid #f1a9c9!important;box-shadow:none!important}
 .ddRun button{display:none}
 @media(max-width:420px){.ddRow .ic3d{width:34px;height:34px}}
@@ -5107,6 +5110,10 @@ function pickEntry(id) {
     hide();
     if (this.value === '') return;
     if (n === 'entry') { pickEntry(this.value); return; }
+    if (n === 'registers') {
+      const title = this.options[this.selectedIndex].text.replace(/^\d+\.\s*/, '');
+      if (!confirm('“' + title + '” பதிவேட்டைத் திறக்கவா?')) { this.value = ''; return; }
+    }
     const btn = document.querySelectorAll('#run_' + n + ' button')[Number(this.value)];
     btn.style.display = 'block';   // அழுத்தப்பட்டதும் "ஏற்றப்படுகிறது" தெரிய; மீண்டும் அழுத்தவும் முடியும்
     btn.click();
@@ -5132,6 +5139,30 @@ window.addEventListener('load', function () {   // தலைப்பில் �
   google.script.run.withSuccessHandler(w => {
     if (w && w.success) el.textContent = exp + ' · வரவினம் ' + mark(w.state === 'open');
   }).getReceiptWindow();
+});
+</script>
+<script>
+window.addEventListener('load', function () {
+  const KEY = 'libHome';
+  const login = window.confirmEmail, leave = window.backToType;
+  window.confirmEmail = function () {
+    login.apply(this, arguments);
+    const lib = document.getElementById('finalLib').textContent.trim();
+    try { if (lib) sessionStorage.setItem(KEY, JSON.stringify({lib: lib, email: selectedEmail})); } catch (e) {}
+  };
+  window.backToType = function () {
+    try { sessionStorage.removeItem(KEY); } catch (e) {}
+    return leave.apply(this, arguments);
+  };
+  if (location.hash !== '#home') return;
+  history.replaceState(null, '', location.pathname + location.search);
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(KEY));
+    if (!saved || !saved.lib) return;
+    selectedLib = saved.lib;
+    selectedEmails = [saved.email || ''];
+    window.confirmEmail();
+  } catch (e) { console.error(e); }
 });
 </script>
 </body>

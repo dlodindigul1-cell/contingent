@@ -5,7 +5,7 @@
 body{font-family:'Noto Sans Tamil',Arial,sans-serif;background:#f4f6fa;color:#17243a;margin:0;padding:18px}
 .card{background:#fff;border-radius:12px;padding:16px;margin:0 auto 14px;max-width:1200px;box-shadow:0 2px 12px #0001;overflow:auto}
 select,input,button{padding:9px;font:inherit;border:1px solid #cbd5e1;border-radius:6px}button{background:#174a78;color:#fff;cursor:pointer}</style></head><body>
-<div class="card"><a href="{{ '/admin' if is_admin else '/' }}">← முகப்பு</a><h2>ஊதிய மைய பட்டுவாடா பதிவேடு</h2>
+<div class="card"><a href="{{ '/admin' if is_admin else '/#home' }}">← முகப்பு</a><h2>ஊதிய மைய பட்டுவாடா பதிவேடு</h2>
 <input id="lib" placeholder="ஊதிய மைய நூலகம்" size="34" {% if not is_admin %}readonly{% endif %}> <input id="m" type="month"> <button id="go">காட்டு</button><p id="msg"></p></div>
 <div class="card" id="box" hidden><p>அலுவலகத்தில் இருந்து சில்லறைச் செலவினம் கிடைத்த நாள்: <input id="recd" type="date"> <small id="rn"></small></p>
 <p>அனைத்திற்கும் ஒரே பட்டுவாடா நாள்: <input id="all" type="date"></p>
