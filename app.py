@@ -16,6 +16,7 @@ from zoneinfo import ZoneInfo
 
 import json
 from flask import Flask, Response, jsonify, redirect, request, session, render_template
+from flask import send_from_directory
 from psycopg2.extras import execute_values
 
 import db
@@ -3677,6 +3678,13 @@ from leave_module import leave as leave_blueprint
 app.register_blueprint(leave_blueprint)
 from leave_apply import leave_apply as leave_apply_blueprint      # நிரந்தரப் பணியாளர் விடுப்பு விண்ணப்பம் (PDF / Brevo மின்னஞ்சல்)
 app.register_blueprint(leave_apply_blueprint)
+
+
+@app.get("/admin/help/<name>.pdf")
+def admin_help(name):
+    if not session.get("admin"):
+        return redirect("/")
+    return send_from_directory(os.path.join(app.root_path, "help_admin"), name + ".pdf", as_attachment=True)
 
 
 @app.get("/healthz")
