@@ -1542,7 +1542,7 @@ table{max-width:100%}
 </form>
 <!-- Confirmation Preview Card (மறைந்திருக்கும்) -->
 <div id="receiptPreview" style="display:none; margin:25px 0; padding:20px; background:#f0fdf4; border:2px solid #16a34a; border-radius:12px; box-shadow:0 4px 12px rgba(0,0,0,0.1);">
-  <h4 style="color:#15803d; text-align:center; margin-top:0;">பதிவு உறுதிப்படுத்தல் – தயவுசெய்து சரிபார்க்கவும்</h4>
+  <h4 style="color:#15803d; text-align:center; margin-top:0;">உங்கள் பதிவுகள் இதுதான். அலுவலகத்திற்கு சமர்ப்பிக்கலாமா?</h4>
   
  <div style="margin-top:15px;">
   <table id="previewTable" class="premium-table">
@@ -1556,10 +1556,10 @@ table{max-width:100%}
 
   <div style="margin-top:25px; text-align:center;">
     <button onclick="confirmAndSubmitReceipt(this)" style="background:#16a34a; color:white; padding:14px 32px; font-size:1.1em; border:none; border-radius:10px; margin-right:15px; cursor:pointer;">
-      ✅ சரி – பதிவு செய்
+      ✅ ஆம், சமர்ப்பி
     </button>
     <button onclick="cancelReceiptSubmit(this)" style="background:#ef4444; color:white; padding:14px 32px; font-size:1.1em; border:none; border-radius:10px; cursor:pointer;">
-      ❌ ரத்து செய்
+      ❌ இல்லை, திருத்து
     </button>
   </div>
 </div>
@@ -3663,14 +3663,14 @@ function calculateRemainingAmount() {
       <span id="remainingAmountDisplay"
             style="color:#15803d; font-size:18px;">
         ${remainingAmount.toFixed(2)}
-      </span>`;
+      </span><br><button type="button" onclick="openReceiptPopup()" style="margin-top:10px;">🧾 மீதமுள்ள தொகைக்கு ரசீது பதிவு செய்யுங்கள்</button>`;
   }
 
   // ✅ Fully Used
   if (remainingAmount === 0) {
     card.innerHTML = `
       <div style="color:#b91c1c; font-weight:800;">
-        ✅ நீங்கள் செலுத்திய தொகைக்கு உண்டான பதிவுகளை செய்துவிட்டீர்கள்.<br>
+        ✅ நீங்கள் செலுத்திய தொகைக்கு உண்டான பதிவுகளை செய்துவிட்டீர்கள்.<br><button type="button" onclick="openReceiptPopup()" style="margin-top:10px;">➜ புள்ளி விவரம் பதிவு செய்து சமர்ப்பிக்க</button>
              </div>`;
   }
 }
