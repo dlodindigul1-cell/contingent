@@ -110,7 +110,7 @@ def _record(rid):
         raise ValueError('தற்செயல், வரையறுக்கப்பட்ட (மத), ஈட்டிய, மருத்துவ விடுப்புகளுக்கு மட்டுமே விண்ணப்பம் தயாராகும்.')
     r = _chain(r)            # 01/10 – 02/10 போன்ற தொடர்ச்சியான நாட்கள் ஒரே விண்ணப்பமாக (தொடக்கத் தேதி – முடிவுத் தேதி)
     if _today() > _deadline(r):
-        raise ValueError(_deadline_msg())
+        raise ValueError(_deadline_msg() + ' (இந்த விடுப்புக்கான கடைசி நாள்: %s)' % _fmt(_deadline(r)))
     return r, staff
 
 
@@ -295,7 +295,7 @@ def apply_info():
     except ValueError as e:
         return jsonify(success=False, message=str(e))
     return jsonify(success=True, designations=DESIGNATIONS, leaveType=r['leave_type'], title=TITLES[r['leave_type']],
-                   period=_period_text(r), name=staff['staff_name'], library=staff['lib'], today=_today().isoformat())
+                   period=_period_text(r), deadline=_deadline(r).isoformat(), name=staff['staff_name'], library=staff['lib'], today=_today().isoformat())
 
 
 @leave_apply.post('/leave/api/apply/pdf')

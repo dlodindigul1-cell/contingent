@@ -303,12 +303,30 @@ $('#rSubmit').addEventListener('click', async () => {
   if (j.success){
     out.innerHTML = '<div class="msg ok">✅ ' + esc(j.message) + '</div>'; showBalance();
     if (curStaff && !curStaff.daily && ['casual', 'religious', 'earned', 'medical'].includes(t)){
-      out.insertAdjacentHTML('beforeend', '<button class="btn alt" type="button" id="apOpen">📄 விடுப்பு விண்ணப்பம் தயாரிக்க</button>');
-      $('#apOpen').addEventListener('click', () => openApply(j.id));
+      await askApply(j.id, out);
     }
   }
   else { out.innerHTML = '<div class="msg ' + (/ஏற்கனவே இம்மாதத்திற்கு/.test(j.message) ? 'warn' : 'bad') + '">⚠️ ' + esc(j.message) + '</div>'; }
 });
+
+/* பதிவுக்குப் பின்: விண்ணப்பக் கடைசி நாளைத் தெரிவித்து, தயாரிக்கலாமா எனக் கேட்கும் */
+async function askApply(id, out){
+  const a = await api('/leave/api/apply-info?record_id=' + id);
+  if (!a.success){ out.insertAdjacentHTML('beforeend', '<div class="msg warn">⚠️ ' + esc(a.message) + '</div>'); return; }
+  const box = document.createElement('div');
+  box.className = 'msg warn';
+  box.innerHTML = '📌 இந்த விடுப்புக்கான விண்ணப்பம் <b>' + esc(fmt(a.deadline)) + '</b>-ஆம் தேதிக்குள் அலுவலகத்தில் கிடைக்க வேண்டும்.' +
+    '<div style="margin:10px 0 6px"><b>விடுப்பு விண்ணப்பம் தயார் செய்ய வேண்டுமா?</b></div>' +
+    '<button class="btn alt" type="button" data-ans="yes">✅ ஆம், தயார் செய்</button> ' +
+    '<button class="btn alt" type="button" data-ans="no">பின்னர்</button>';
+  box.addEventListener('click', e => {
+    const b = e.target.closest('[data-ans]'); if (!b) return;
+    if (b.dataset.ans === 'yes'){ openApply(id); return; }
+    box.innerHTML = 'சரி. <b>' + esc(fmt(a.deadline)) + '</b>-க்குள் அலுவலகத்தில் கிடைக்கும்படி, முகப்பில் உள்ள "விடுப்பு விண்ணப்பம்" பக்கத்தில் தயாரித்துக் கொள்ளலாம்.';
+  });
+  out.appendChild(box);
+  box.scrollIntoView({behavior: 'smooth', block: 'nearest'});
+}
 
 /* ---- விவரப் பக்கம் ---- */
 const hLib = $('#hLib'), hStaff = $('#hStaff'), hYear = $('#hYear');
