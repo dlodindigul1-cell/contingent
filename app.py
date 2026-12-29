@@ -2758,6 +2758,85 @@ def admin_library_reports_page():
 # ------------------------------------------------------------------
 #  8. பட்டுவாடா பதிவேடு
 # ------------------------------------------------------------------
+def _office_date(name, my):
+    """ரொக்கப் பதிவேட்டில் உள்ள 'அலுவலகத் தொகை கிடைத்த தேதி' (இல்லையெனில் காலி)."""
+    r = db.fetch_one("SELECT data FROM cash_entries WHERE library_name = %s AND month_year = %s", (name, my))
+    return ((r or {}).get("data") or {}).get("office", "")
+
+
+def _set_office_date(name, my, value):
+    """ரொக்கப் பதிவேட்டில் தேதி இல்லாதபோது மட்டும் சேர்க்கும்."""
+    try:
+        d = dt.date.fromisoformat(str(value)).isoformat()
+    except ValueError:
+        return
+    if not _office_date(name, my):
+        db.execute("INSERT INTO cash_entries (library_name, month_year, data) VALUES (%s, %s, %s) "
+                   "ON CONFLICT (library_name, month_year) DO UPDATE SET data = cash_entries.data || EXCLUDED.data",
+                   (name, my, json.dumps({"office": d})))
+
+
+# ---- 9. ஊதிய மைய பட்டுவாடா பதிவேடு (7 ஊதிய மைய நூலகங்கள் மட்டும்) ----
+_PAY_HEAD_RE = re.compile(r"^கி\s*0*(1|5|19|33|37|43|56)\s*\.")
+
+
+@rpc
+def getPayCenterRegister(libraryName, monthYear):
+    name, my = str(libraryName or "").strip(), str(monthYear or "").strip()
+    if not (session.get("admin") or session.get("librarian")):
+        return {"success": False, "message": "உள்நுழைவு தேவை."}
+    head = db.fetch_one("SELECT btrim(pay_center) AS pc FROM libraries WHERE name = %s", (name,))
+    if not _PAY_HEAD_RE.match(name) or not head or not head["pc"]:
+        return {"success": False, "message": "இப்பதிவேடு ஊதிய மைய நூலகங்களுக்கு மட்டும்."}
+    if not re.fullmatch(r"(0[1-9]|1[0-2])/\d{4}", my):
+        return {"success": False, "message": "மாதத்தைத் தேர்ந்தெடுக்கவும்."}
+    early = _before_start(my)
+    if early:
+        return early
+    saved = db.fetch_one("SELECT dates FROM disbursement_register WHERE library_name = %s AND month_year = %s",
+                         ("PC:" + name, my)) or {}
+    rows, missing = [], 0
+    for lib in db.fetch_all("SELECT name FROM libraries WHERE btrim(pay_center) = %s AND NOT COALESCE(is_test, FALSE) "
+                            "ORDER BY id", (head["pc"],)):
+        v, err = _voucher_data(lib["name"], my)
+        if err or not v["approved"]:
+            missing += 1
+            continue
+        amt = sum(i["amt"] for i in v["items"]
+                  if not (i["head"] == "நாளிதழ்கள்" or i["head"].startswith("கட்டட வாடகை")))
+        if amt > 0:
+            rows.append({"library": lib["name"], "amt": round(amt, 2),
+                         "date": (saved.get("dates") or {}).get(lib["name"], "")})
+    office = _office_date(name, my)
+    return {"success": True, "library": name, "payCenter": head["pc"], "month": my, "rows": rows,
+            "missing": missing, "recd": office, "locked": bool(office)}
+
+
+@rpc
+def savePayCenterRegister(libraryName, monthYear, recd, dates):
+    cur = getPayCenterRegister(libraryName, monthYear)
+    if not cur["success"]:
+        return cur
+    clean = {}
+    for k, val in (dates or {}).items():
+        try:
+            clean[str(k)] = dt.date.fromisoformat(str(val)).isoformat()
+        except ValueError:
+            pass
+    db.execute("INSERT INTO disbursement_register (library_name, month_year, dates) VALUES (%s, %s, %s) "
+               "ON CONFLICT (library_name, month_year) DO UPDATE SET dates = EXCLUDED.dates",
+               ("PC:" + cur["library"], cur["month"], json.dumps(clean, ensure_ascii=False)))
+    _set_office_date(cur["library"], cur["month"], recd)
+    return {"success": True, "message": "சேமிக்கப்பட்டது."}
+
+
+@app.get("/pc-disbursement")
+def pc_disbursement_page():
+    if not (session.get("admin") or session.get("librarian")):
+        return landing_page(next_url="/")
+    return render_template("pc_disbursement.html", is_admin=bool(session.get("admin")))
+
+
 @rpc
 def getDisbursementRegister(libraryName, monthYear):
     name, my = str(libraryName or "").strip(), str(monthYear or "").strip()
@@ -2779,9 +2858,9 @@ def getDisbursementRegister(libraryName, monthYear):
         wage = "தினக்கூலி" in h and "காவலர்" not in h
         rows.append({"head": h, "amt": it["amt"], "direct": direct, "wage": wage, "person": it["person"],
                      "date": (bank or {}).get("d", "") if direct else (saved.get("dates") or {}).get(h, "")})
-    cash = db.fetch_one("SELECT data FROM cash_entries WHERE library_name = %s AND month_year = %s", (name, my))
-    recd = (saved.get("dates") or {}).get("__recd") or ((cash or {}).get("data") or {}).get("office", "")
-    return {"success": True, "library": name, "month": my, "rows": rows, "recd": recd,
+    office = _office_date(name, my)
+    recd = office or (saved.get("dates") or {}).get("__recd", "")
+    return {"success": True, "library": name, "month": my, "rows": rows, "recd": recd, "locked": bool(office),
             "librarian": saved.get("librarian_name", ""), "bankDate": (bank or {}).get("d", "")}
 
 
@@ -2800,6 +2879,7 @@ def saveDisbursementRegister(libraryName, monthYear, librarian, dates):
                "VALUES (%s, %s, %s, %s) ON CONFLICT (library_name, month_year) DO UPDATE "
                "SET librarian_name = EXCLUDED.librarian_name, dates = EXCLUDED.dates",
                (name, my, who, json.dumps(clean, ensure_ascii=False)))
+    _set_office_date(name, my, clean.get("__recd", ""))
     return {"success": True, "message": "சேமிக்கப்பட்டது."}
 
 

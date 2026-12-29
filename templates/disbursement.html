@@ -9,7 +9,8 @@ select,input,button{padding:9px;font:inherit;border:1px solid #cbd5e1;border-rad
 <input id="lib" list="libs" placeholder="நூலகம்" size="34"><datalist id="libs"></datalist> <input id="m" type="month"> <button id="go">காட்டு</button>
 {% if is_admin %}<p>நாளிதழ் / வாடகை வங்கி வரவுத் தேதி (அனைத்து நூலகங்களுக்கும்): <input id="bd" type="date"> <button id="bsave">தேதியைச் சேமி</button></p>{% endif %}
 <p id="msg"></p></div>
-<div class="card" id="box" hidden><p>நூலகர் பெயர்: <input id="who"> அனைத்திற்கும் ஒரே பட்டுவாடா நாள்: <input id="all" type="date"></p>
+<div class="card" id="box" hidden><p>அலுவலகத்தில் இருந்து சில்லறைச் செலவினம் கிடைத்த நாள்: <input id="recd" type="date"> <small id="rn"></small></p>
+<p>நூலகர் பெயர்: <input id="who"> அனைத்திற்கும் ஒரே பட்டுவாடா நாள்: <input id="all" type="date"></p>
 <div id="page" style="width:900px;padding:16px;background:#fff;color:#000"></div>
 <p><button id="save">💾 சேமி</button> <button id="pdf">📥 PDF பதிவிறக்கு</button></p></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
@@ -34,7 +35,7 @@ function draw() {
   const total = data.rows.reduce((a, r) => a + r.amt, 0).toFixed(2);
   $('page').innerHTML = '<div style="text-align:center;font-weight:700">' + esc(data.library) + '<br>பட்டுவாடா பதிவேடு – ' + data.month + '</div>' +
     '<table style="width:100%;border-collapse:collapse;margin-top:12px;font-size:12px"><tr>' + ['நாள்','இனம்','பெயர்','தொகை ₹','பட்டுவாடா தொகை ₹','பட்டுவாடா நாள்','கையொப்பம்'].map(x => td('<b>' + x + '</b>','center')).join('') + '</tr>' +
-    data.rows.map((r, i) => '<tr>' + td(r.direct ? dmy(r.date) : date(data.recd, 'recd')) + td(esc(r.head)) +
+    data.rows.map((r, i) => '<tr>' + td(dmy(r.direct ? r.date : data.recd)) + td(esc(r.head)) +
       td(esc(r.direct ? '' : r.wage ? r.person : $('who').value)) + td(r.amt.toFixed(2), 'right') + td(r.amt.toFixed(2), 'right') +
       td(r.direct ? dmy(r.date) : date(r.date, i)) + td(r.direct ? 'வங்கிக் கணக்கில் நேரடியாக வரவு' : '<span style="display:inline-block;width:110px"></span>') + '</tr>').join('') +
     '<tr>' + td('') + td('<b>மொத்தம்</b>') + td('') + td('<b>' + total + '</b>','right') + td('<b>' + total + '</b>','right') + td('') + td('') + '</tr></table>';
@@ -44,6 +45,8 @@ $('go').onclick = async () => {
   try {
     data = await rpc('getDisbursementRegister', [$('lib').value.trim(), month()]);
     $('who').value = data.librarian; if ($('bd')) $('bd').value = data.bankDate;
+    $('recd').value = data.recd; $('recd').disabled = data.locked;
+    $('rn').textContent = data.locked ? '(ரொக்கப் பதிவேட்டில் உள்ள தேதி)' : '';
     $('box').hidden = false; draw();
   } catch (e) { say(e.message); }
 };
@@ -51,12 +54,13 @@ $('lib').oninput = $('m').onchange = () => { data = null; $('box').hidden = true
 $('who').oninput = draw;
 $('page').onchange = e => {
   const i = e.target.dataset.i;
-  if (i === 'recd') { data.recd = e.target.value; draw(); } else if (i) data.rows[i].date = e.target.value;
+  if (i) data.rows[i].date = e.target.value;
 };
+$('recd').onchange = () => { data.recd = $('recd').value; draw(); };
 $('all').onchange = () => { data.rows.forEach(r => { if (!r.direct) r.date = $('all').value; }); draw(); };
 $('save').onclick = async () => {
   const dates = {__recd: data.recd}; data.rows.forEach(r => { if (!r.direct) dates[r.head] = r.date; });
-  try { say((await rpc('saveDisbursementRegister', [data.library, data.month, $('who').value, dates])).message); } catch (e) { say(e.message); }
+  try { say((await rpc('saveDisbursementRegister', [data.library, data.month, $('who').value, dates])).message); $('go').click(); } catch (e) { say(e.message); }
 };
 if ($('bsave')) $('bsave').onclick = async () => {
   try { say((await rpc('saveBankCreditDate', [month(), $('bd').value])).message); if (data) $('go').click(); } catch (e) { say(e.message); }

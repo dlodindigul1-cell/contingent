@@ -806,6 +806,7 @@ table{max-width:100%}
     <button onclick="openVoucherDirect(this)" style="background:#1e88e5;">   6.📥 📄 சில்லறை செலவினப் பட்டியல் நகல் எடுத்தல் </button>
     <button onclick="location.href='/cashbook?lib='+encodeURIComponent(document.getElementById('finalLib').innerText.trim())" style="background:#92400e;"> 7. 📒 மாதிரி ரொக்கப் பதிவேடு</button>
     <button onclick="location.href='/disbursement?lib='+encodeURIComponent(document.getElementById('finalLib').innerText.trim())" style="background:#0f766e;"> 8. 🧾 பட்டுவாடா பதிவேடு</button>
+    <button id="pcRegBtn" onclick="location.href='/pc-disbursement?lib='+encodeURIComponent(document.getElementById('finalLib').innerText.trim())" style="background:#4338ca;display:none;"> 9. 🧾 ஊதிய மைய பட்டுவாடா பதிவேடு</button>
    
 
      <button onclick="backToType()" style="background:#f44336;margin-top:30px;">    வெளியேறு</button>
@@ -5071,5 +5072,13 @@ window.addEventListener('load', function () {
 <!-- ===== அனிமேஷன் தொகுதி முடிவு ===== -->
 
 <script src="/static/receipt_popup.js"></script>
+<script>
+(function () {   // 7 ஊதிய மைய நூலகங்களுக்கு மட்டும் பொத்தான் 9
+  const lib = document.getElementById('finalLib'), btn = document.getElementById('pcRegBtn');
+  const show = () => btn.style.display = /^கி\s*0*(1|5|19|33|37|43|56)\s*\./.test(lib.textContent.trim()) ? '' : 'none';
+  new MutationObserver(show).observe(lib, {childList: true, characterData: true, subtree: true});
+  show();
+})();
+</script>
 </body>
 </html>
