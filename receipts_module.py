@@ -512,7 +512,7 @@ def saveOrUpdateReceipt(data):
                 total=sum(heads.values())
                 if bank!=Decimal(total): raise ValueError(f'தொகை பொருந்தவில்லை. UPI மொத்தம் ₹{bank}; ரசீதுகளின் மொத்தம் ₹{total}.')
                 batch={'security_amount':heads['deposit'],'patron':heads['patron'],'chief_patron':heads['chiefPatron'],'donor':heads['donor']}
-                merr=_multiples_error(lib,heads['deposit'],heads['patron'],heads['chiefPatron'],heads['donor'])
+                merr=_multiples_error(lib,heads['deposit'],heads['patron'],heads['chiefPatron'],heads['donor'],subscription=heads['subscription'])
                 if merr:
                     if not _admin(): raise ValueError(merr)
                     multiples_ok=True
@@ -582,7 +582,7 @@ def getReceiptNumberInfo(lib, month=''):
         (SELECT COALESCE(sum(amount),0) FROM receipt_bank_transactions t WHERE t.entry_id=e.id) amount
         FROM receipt_entries e JOIN library_receipts r ON r.id=e.receipt_id
         WHERE r.library_name=%s AND r.status='pending' ORDER BY e.id DESC LIMIT 1""",(lib,))
-    return {'success':True,'today':_today().isoformat(),'rate':10 if 'மாவட்ட மைய' in lib else 5,'free':_test_mode(lib),'fee':float(_lib_fee(lib)),
+    return {'success':True,'today':_today().isoformat(),'rate':_sub_rate(lib),'free':_test_mode(lib),'fee':float(_lib_fee(lib)),
             'receipts':[dict(r) for r in rows],'hasStats':bool(rec and rec['book_stock']>0),
             'status':rec['status'] if rec else '','total':float(rec['total_amount']) if rec else 0,
             'undo':{'month':last['month_year'],'numbers':last['numbers'],'amount':float(last['amount'])} if last else None}
@@ -1185,12 +1185,17 @@ def _lib_fee(lib):
     return Decimal(str(r['fee'])) if r and r['fee'] else Decimal(0)
 
 
+def _sub_rate(lib):
+    """ஒரு உறுப்பினரின் ஆண்டுச் சந்தா: மாவட்ட மைய நூலகம் ₹10, பிற நூலகங்கள் ₹5."""
+    return 10 if 'மாவட்ட மைய' in lib else 5
+
+
 def _fmt(d):
     d = Decimal(str(d))
     return str(int(d)) if d == d.to_integral_value() else str(d)
 
 
-def _multiples_error(lib, security, patron, chief, donor, rates=None, fee=None):
+def _multiples_error(lib, security, patron, chief, donor, rates=None, fee=None, subscription=0):
     """தவறு இருந்தால் தமிழ்ச் செய்தி; இல்லையெனில் None."""
     rates = rates or _rates()
     fee = _lib_fee(lib) if fee is None else Decimal(str(fee))
@@ -1198,6 +1203,9 @@ def _multiples_error(lib, security, patron, chief, donor, rates=None, fee=None):
     sec = Decimal(str(security or 0))
     if sec > 0 and fee > 0 and sec % fee != 0:
         errs.append(f'காப்புத் தொகை ₹{_fmt(sec)} தவறு. இந்த நூலகத்தின் உறுப்பினர் காப்புத் தொகை கட்டணம் ₹{_fmt(fee)}; அதன் மடங்காக மட்டுமே உள்ளிட முடியும்; மடங்காக இல்லாத தொகைக்கு Admin-ஐத் தொடர்பு கொள்ளுங்கள்.')
+    annual = Decimal(str(subscription or 0)); per = _sub_rate(lib)
+    if annual > 0 and annual % per != 0:
+        errs.append(f'சந்தாத் தொகை ₹{_fmt(annual)} தவறு. ₹{per}-இன் மடங்காக மட்டுமே உள்ளிட முடியும்; மடங்காக இல்லாத தொகைக்கு Admin-ஐத் தொடர்பு கொள்ளுங்கள்.')
     for key, val in (('patron', patron), ('chief_patron', chief), ('donor', donor)):
         v = Decimal(str(val or 0)); rate = rates[key]
         if v > 0 and v % rate != 0:
@@ -1243,6 +1251,7 @@ def getReceiptRules(lib=None):
     if not _can_use(): return _fail('உள்நுழைவு தேவை')
     rates = _rates()
     return {'success': True, 'fee': float(_lib_fee(str(lib or '').strip())) if lib else 0,
+            'rate': _sub_rate(str(lib or '')) if lib else 0,
             'patron': float(rates['patron']), 'chiefPatron': float(rates['chief_patron']), 'donor': float(rates['donor'])}
 
 

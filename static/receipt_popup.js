@@ -115,7 +115,7 @@ function rcRender() {
     if (!late) {
       h += '<h4 style="margin:6px 0">ரசீது எண் ' + rcStep.no + '-க்கு உண்டான விவரங்களைப் பதிவு செய்யுங்கள்</h4><table style="width:100%;border-collapse:collapse">' +
         RC_HEADS.map(([k, n]) => {
-          const hint = k === 'deposit' && rcInfo.fee ? ' <small>(₹' + rcInfo.fee + '-இன் மடங்கு)</small>' : k === 'subscription' ? ' <small>(ஒருவருக்கு ₹' + rcInfo.rate + ')</small>' : '';
+          const hint = k === 'deposit' && rcInfo.fee ? ' <small>(₹' + rcInfo.fee + '-இன் மடங்கு)</small>' : k === 'subscription' ? ' <small>(₹' + rcInfo.rate + '-இன் மடங்கு)</small>' : '';
           return '<tr><td style="padding:2px 4px">' + n + hint + '</td><td style="width:120px"><input class="rcHeadAmt" data-k="' + k + '" type="number" min="0" step="1" style="width:100%;box-sizing:border-box;padding:6px;font-size:16px"></td></tr>';
         }).join('') + '</table><p id="rcCheck" style="text-align:center;font-weight:700"></p>' +
         '<div style="margin:8px 4px">இதே போன்ற ரசீதுகள் எத்தனை? <input id="rcCount" type="number" min="1" max="100" value="1" style="width:80px;padding:6px"></div>';
@@ -159,6 +159,14 @@ function rcCheckSum() {
     const sum = heads ? rcSum(heads) : 0;
     if (!msg) msg = !heads ? 'தொகைகளை முழு ரூபாயில் உள்ளிடவும்.' : 'விவரங்களின் கூடுதல் ₹' + sum + (total > 0 ? ' / ரசீதுத் தொகை ₹' + total : '') + (ok && sum === total ? ' ✅' : '');
     ok = ok && !!heads && sum === total;
+    // காப்புத் தொகை, சந்தா: நூலகக் கட்டணத்தின் மடங்கு மட்டும் (Admin-க்கு விலக்கு)
+    if (heads && !(typeof isAdminMode !== 'undefined' && isAdminMode)) {
+      const bad = [['deposit', rcInfo.fee], ['subscription', rcInfo.rate]].filter(([k, unit]) => unit > 0 && (heads[k] || 0) % unit !== 0);
+      if (bad.length) {
+        ok = false;
+        msg = bad.map(([k, unit]) => rcName(k) + ' ₹' + heads[k] + ' — ₹' + unit + '-இன் மடங்காக இல்லை').join('; ');
+      }
+    }
     rcEl('rcCheck').textContent = msg;
     rcEl('rcCheck').style.color = ok ? '#15803d' : '#b91c1c';
   }

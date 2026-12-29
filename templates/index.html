@@ -3561,7 +3561,7 @@ function removeConfirmedUpi(i) {
 let receiptRules = null, receiptRulesLib = null;
 function ruleMap() {
   if (!receiptRules) return [];
-  return [['deposit', 'காப்புத்தொகை', receiptRules.fee], ['patron', 'புரவலர்', receiptRules.patron],
+  return [['deposit', 'காப்புத்தொகை', receiptRules.fee], ['subscription', 'சந்தாத் தொகை', receiptRules.rate], ['patron', 'புரவலர்', receiptRules.patron],
           ['chiefPatron', 'பெரும்புரவலர்', receiptRules.chiefPatron], ['donor', 'கொடையாளர்', receiptRules.donor]];
 }
 function ruleErrors() {
@@ -3594,7 +3594,7 @@ function loadReceiptRules() {
     if (res && res.success) { receiptRules = res; receiptRulesLib = lib; paintRuleHints(); }
   }).getReceiptRules(lib);
 }
-['deposit', 'patron', 'chiefPatron', 'donor'].forEach(id => document.getElementById(id).addEventListener('input', paintRuleHints));
+['deposit', 'subscription', 'patron', 'chiefPatron', 'donor'].forEach(id => document.getElementById(id).addEventListener('input', paintRuleHints));
 
 function updateDetailsVisibility() {
   const mode = document.getElementById("receiptModeSelect").value;

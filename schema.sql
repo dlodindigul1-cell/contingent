@@ -423,8 +423,10 @@ INSERT INTO staff_leave_days (library_id, leave_days)
   SELECT id, 1 FROM libraries WHERE name = 'சோதனை நூலகம்'
   ON CONFLICT (library_id) DO NOTHING;
 INSERT INTO library_stats_base (library_name, fee, members, patrons, chief_patrons, donors)
-  VALUES ('சோதனை நூலகம்', 100, 100, 5, 1, 1)
+  VALUES ('சோதனை நூலகம்', 15, 100, 5, 1, 1)
   ON CONFLICT (library_name) DO NOTHING;
+-- முன்பு 100 எனப் பதிந்த சோதனை நூலகக் கட்டணம் 15 ஆக மாறும்
+UPDATE library_stats_base SET fee = 15 WHERE library_name = 'சோதனை நூலகம்' AND fee = 100;
 INSERT INTO library_newspaper_map (library_id, slot, active)
   SELECT l.id, n.slot, TRUE FROM libraries l, newspapers n WHERE l.name = 'சோதனை நூலகம்' AND n.name <> ''
   ON CONFLICT (library_id, slot) DO NOTHING;
