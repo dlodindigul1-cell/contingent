@@ -521,7 +521,7 @@ img{max-width:100%}
   <a href="#libraries" data-v="libraries"><span class="n">1</span><span>நூலக விவரம் ஏற்று<small>நூலகர் உள்நுழைவுக்கு அடிப்படை</small></span></a>
   <a href="#leave" data-v="leave"><span class="n">2</span><span>விடுப்பு விவரம் ஏற்று</span></a>
   <a href="#staff" data-v="staff"><span class="n">2F</span><span>பணியாளர் விவரம் ஏற்று<small>பெயர் · எண் · தினக்கூலி — விடுப்பு மேலாண்மைக்கு</small></span></a>
-  <a href="#religious" data-v="religious"><span class="n">2G</span><span>மத விடுப்புப் பட்டியல் ஏற்று<small>மத விடுப்புக்கு அனுமதித்த தேதிகள்</small></span></a>
+  <a href="#religious" data-v="religious"><span class="n">2G</span><span>வரையறுக்கப்பட்ட விடுப்புப் பட்டியல் ஏற்று<small>வரையறுக்கப்பட்ட விடுப்புக்கு அனுமதித்த தேதிகள்</small></span></a>
   <a href="#leaverecs" data-v="leaverecs"><span class="n">2H</span><span>பணியாளர் விடுப்புப் பதிவுகள்<small>பார்க்க · திருத்த · நீக்க</small></span></a>
   <a href="#claimsimport" data-v="claimsimport"><span class="n">2A</span><span>சில்லறை செலவின அனுமதித் தரவு ஏற்றம்<small>2024-25 முதல் · ஏற்கனவே அனுமதித்தவை</small></span></a>
   <a href="#receiptsimport" data-v="receiptsimport"><span class="n">2B</span><span>வரவினத் தரவு ஏற்றம்<small>2024-25 முதல் · ஏற்கனவே பதிவானவை</small></span></a>
@@ -732,7 +732,7 @@ img{max-width:100%}
   <h2 class="pt">D1. நூலகர் பதிவு தேதி மாற்றம்</h2>
   <p class="lead">இங்கு அமைக்கும் தேதிகள் ஒவ்வொரு மாதத்திற்கும் பொதுவாகப் பொருந்தும்.</p>
   <div id="dsMsg"></div>
-  <div class="panel"><h3>தேதிகள்</h3><div class="bd"><div class="tw"><table><tbody><tr><td>1. சில்லறைச் செலவினப் பதிவு — தொடக்க நாள்</td><td><input type="number" id="ds_reg_from" min="0" max="60" style="width:90px"></td></tr><tr><td>1. சில்லறைச் செலவினப் பதிவு — முடிவு நாள்</td><td><input type="number" id="ds_reg_to" min="0" max="60" style="width:90px"></td></tr><tr><td>2. வவுச்சர் PDF பதிவிறக்கம் — தொடக்க நாள்</td><td><input type="number" id="ds_vch_from" min="0" max="60" style="width:90px"></td></tr><tr><td>2. வவுச்சர் PDF பதிவிறக்கம் — முடிவு நாள்</td><td><input type="number" id="ds_vch_to" min="0" max="60" style="width:90px"></td></tr><tr><td>4. தற்செயல் விடுப்பு விண்ணப்பக் காலக்கெடு (நாட்கள்)</td><td><input type="number" id="ds_dl_casual" min="0" max="60" style="width:90px"></td></tr><tr><td>4. மத விடுப்பு (நாட்கள்)</td><td><input type="number" id="ds_dl_religious" min="0" max="60" style="width:90px"></td></tr><tr><td>4. ஈட்டிய விடுப்பு (நாட்கள்)</td><td><input type="number" id="ds_dl_earned" min="0" max="60" style="width:90px"></td></tr><tr><td>4. மருத்துவ விடுப்பு (நாட்கள்)</td><td><input type="number" id="ds_dl_medical" min="0" max="60" style="width:90px"></td></tr></tbody></table></div>
+  <div class="panel"><h3>தேதிகள்</h3><div class="bd"><div class="tw"><table><tbody><tr><td>1. சில்லறைச் செலவினப் பதிவு — தொடக்க நாள்</td><td><input type="number" id="ds_reg_from" min="0" max="60" style="width:90px"></td></tr><tr><td>1. சில்லறைச் செலவினப் பதிவு — முடிவு நாள்</td><td><input type="number" id="ds_reg_to" min="0" max="60" style="width:90px"></td></tr><tr><td>2. வவுச்சர் PDF பதிவிறக்கம் — தொடக்க நாள்</td><td><input type="number" id="ds_vch_from" min="0" max="60" style="width:90px"></td></tr><tr><td>2. வவுச்சர் PDF பதிவிறக்கம் — முடிவு நாள்</td><td><input type="number" id="ds_vch_to" min="0" max="60" style="width:90px"></td></tr><tr><td>4. தற்செயல் விடுப்பு விண்ணப்பக் காலக்கெடு (நாட்கள்)</td><td><input type="number" id="ds_dl_casual" min="0" max="60" style="width:90px"></td></tr><tr><td>4. வரையறுக்கப்பட்ட விடுப்பு (நாட்கள்)</td><td><input type="number" id="ds_dl_religious" min="0" max="60" style="width:90px"></td></tr><tr><td>4. ஈட்டிய விடுப்பு (நாட்கள்)</td><td><input type="number" id="ds_dl_earned" min="0" max="60" style="width:90px"></td></tr><tr><td>4. மருத்துவ விடுப்பு (நாட்கள்)</td><td><input type="number" id="ds_dl_medical" min="0" max="60" style="width:90px"></td></tr></tbody></table></div>
   <p><button class="btn go sm" type="button" id="dsSave">💾 சேமி</button></p></div></div>
   <div class="panel"><h3>பிற தேதி அமைப்புகள்</h3><div class="bd">
   <p>3. <a href="/receipts">வரவினப் பதிவுக் காலம்</a></p>
@@ -1171,11 +1171,11 @@ a.vd-lib{cursor:pointer;font-weight:600}
   </div></div>
 </section>
 
-<!-- ================= 2G. மத விடுப்புப் பட்டியல் ================= -->
+<!-- ================= 2G. வரையறுக்கப்பட்ட விடுப்புப் பட்டியல் ================= -->
 <section class="view" id="v-religious">
-  <p class="crumb">நிர்வாகம் › தரவு ஏற்றம் › மத விடுப்புப் பட்டியல்</p>
-  <h2 class="pt">2G. மத விடுப்புப் பட்டியல் ஏற்று</h2>
-  <p class="lead">பணியாளர் "மத விடுப்பு" தேர்ந்தெடுத்தால், இங்கு ஏற்றிய தேதிகளுக்கு மட்டுமே விடுப்பு அனுமதிக்கப்படும். இது அரசு விடுமுறைப் பட்டியலிலிருந்து தனியானது.</p>
+  <p class="crumb">நிர்வாகம் › தரவு ஏற்றம் › வரையறுக்கப்பட்ட விடுப்புப் பட்டியல்</p>
+  <h2 class="pt">2G. வரையறுக்கப்பட்ட விடுப்புப் பட்டியல் ஏற்று</h2>
+  <p class="lead">பணியாளர் "வரையறுக்கப்பட்ட விடுப்பு" தேர்ந்தெடுத்தால், இங்கு ஏற்றிய தேதிகளுக்கு மட்டுமே விடுப்பு அனுமதிக்கப்படும். இது அரசு விடுமுறைப் பட்டியலிலிருந்து தனியானது.</p>
   <div class="two">
     <div class="panel"><h3>தேதியைச் சேர்க்க</h3><div class="bd">
       <label for="relDate">தேதி</label><input type="date" id="relDate" style="margin-bottom:10px">
@@ -1185,12 +1185,12 @@ a.vd-lib{cursor:pointer;font-weight:600}
     </div></div>
     <div class="panel"><h3>Excel மூலம் ஏற்ற</h3><div class="bd">
       <p class="small" style="margin-top:0">நெடுவரிசைகள்: <code>A தேதி (dd/mm/yyyy)</code> <code>B பெயர்</code>. முதல் வரி தலைப்பு. <a href="/admin/template/religious.xlsx">மாதிரி Excel</a></p>
-      <input type="file" id="f_religious" accept=".xlsx,.xls,.csv" aria-label="மத விடுப்பு Excel" style="margin-bottom:10px">
+      <input type="file" id="f_religious" accept=".xlsx,.xls,.csv" aria-label="வரையறுக்கப்பட்ட விடுப்பு Excel" style="margin-bottom:10px">
       <button class="btn go" id="b_religious" type="button">Excel ஏற்று</button>
       <div id="m_religious"></div>
     </div></div>
   </div>
-  <div class="panel"><h3>மத விடுப்புத் தேதிகள் <span id="relCount" style="font-weight:400;color:var(--muted)"></span></h3><div class="bd tw" style="max-height:480px">
+  <div class="panel"><h3>வரையறுக்கப்பட்ட விடுப்புத் தேதிகள் <span id="relCount" style="font-weight:400;color:var(--muted)"></span></h3><div class="bd tw" style="max-height:480px">
     <table><thead><tr><th>தேதி</th><th>பெயர்</th><th style="width:90px"></th></tr></thead><tbody id="relBody"><tr><td colspan="3">ஏற்றப்படுகிறது…</td></tr></tbody></table>
   </div></div>
 </section>
@@ -1199,7 +1199,7 @@ a.vd-lib{cursor:pointer;font-weight:600}
 <section class="view" id="v-leaverecs">
   <p class="crumb">நிர்வாகம் › தரவு ஏற்றம் › பணியாளர் விடுப்புப் பதிவுகள்</p>
   <h2 class="pt">2H. பணியாளர் விடுப்புப் பதிவுகள்</h2>
-  <p class="lead">நூலகர்கள் /leave பக்கத்தில் பதிந்த விடுப்புகளை மாதம் வாரியாகப் பார்க்கலாம்; தவறான பதிவுகளைத் திருத்தலாம் அல்லது நீக்கலாம். திருத்தும்போதும் அனைத்து விதிகளும் (அனுமதி விடுப்பு மாதம் 2, தற்செயல் விடுப்பு 12, மத விடுப்புத் தேதிகள்) சரிபார்க்கப்படும்.</p>
+  <p class="lead">நூலகர்கள் /leave பக்கத்தில் பதிந்த விடுப்புகளை மாதம் வாரியாகப் பார்க்கலாம்; தவறான பதிவுகளைத் திருத்தலாம் அல்லது நீக்கலாம். திருத்தும்போதும் அனைத்து விதிகளும் (அனுமதி விடுப்பு மாதம் 2, தற்செயல் விடுப்பு 12, வரையறுக்கப்பட்ட விடுப்புத் தேதிகள்) சரிபார்க்கப்படும்.</p>
   <div class="panel"><h3>1) பழைய ஏற்றத்தை நீக்க</h3><div class="bd">
     <p class="small" style="margin-top:0">முதலில் “எத்தனை உள்ளன” பார்த்து, பின் நீக்கவும். <b>பணியாளர் பதிவுகள்</b> = தேதி வாரியான பதிவுகள் (இந்தத் திரையில் தெரிபவை). <b>மாதாந்திர தொகுப்பு</b> = பழைய “விடுப்பு விவரம் ஏற்று” (நூலகம் + மாதம் + நாட்கள்).</p>
     <div class="row">
@@ -2539,7 +2539,7 @@ function bindUpload(kind){
 ['libraries','leave','staff','religious','dailywage','holidays','claims_approved','receipts_approved','stats_base','vendors_paper','vendors_rent'].forEach(bindUpload);
 
 
-/* ---------- 2F பணியாளர் விவரம் · 2G மத விடுப்புப் பட்டியல் ---------- */
+/* ---------- 2F பணியாளர் விவரம் · 2G வரையறுக்கப்பட்ட விடுப்புப் பட்டியல் ---------- */
 let staffRows = [], staffLibs = [], staffEditId = null;
 async function loadStaff(){
   try{
@@ -2625,7 +2625,7 @@ async function loadReligious(){
     $('#relBody').innerHTML = j.rows.length ? j.rows.map(r =>
       '<tr><td>' + esc(r.date.split('-').reverse().join('/')) + '</td><td>' + esc(r.name) +
       '</td><td><button type="button" class="btn alt sm" data-rdel="' + esc(r.date) + '">நீக்கு</button></td></tr>').join('')
-      : '<tr><td colspan="3">மத விடுப்புத் தேதிகள் இல்லை. மேலே சேர்க்கவும்.</td></tr>';
+      : '<tr><td colspan="3">வரையறுக்கப்பட்ட விடுப்புத் தேதிகள் இல்லை. மேலே சேர்க்கவும்.</td></tr>';
   }catch(e){ $('#relBody').innerHTML = '<tr><td colspan="3"><div class="msg bad">' + esc(e.message) + '</div></td></tr>'; }
 }
 $('#btnAddRel').addEventListener('click', async () => {

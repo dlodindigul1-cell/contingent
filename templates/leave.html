@@ -64,6 +64,13 @@ textarea,input[type=text],input[type=email]{width:100%;font:inherit;font-size:1r
 .ap-it{display:flex;justify-content:space-between;align-items:center;gap:10px;border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:8px 0;background:#fff}.ap-it small{display:block;color:#64748b}.ap-it.off{background:#f6f6f6;color:#6b7280}
 .mini{margin-left:6px;background:#1f5fae;color:#fff;border:0;border-radius:6px;padding:2px 8px;font:inherit;font-size:.85rem;cursor:pointer}
 .stats div{background:#f2f7ff;border-radius:10px;padding:8px 10px}.stats b{display:block;font-size:1.2rem;color:var(--navy)}
+.lv,.stats .st,.stats .grp{--c:#1f5fae;--bg:#f2f7ff;--th:#d6e6fb}
+.casual{--c:#1e7d46!important;--bg:#f0faf3!important;--th:#cdeed8!important}.religious{--c:#6d27ad!important;--bg:#f8f1fe!important;--th:#e5d0f8!important}
+.earned{--c:#8a5a00!important;--bg:#fff6ea!important;--th:#ffe0b3!important}.medical{--c:#b3261e!important;--bg:#fff1f1!important;--th:#fbcaca!important}
+.stats .st,.stats .grp{background:var(--bg);border-left:5px solid var(--c)}.stats .st b{color:var(--c)}
+.stats .grp{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;column-gap:8px}.grp h4{grid-column:1/-1;margin:0;color:var(--c)}.grp p{margin:0}.grp p b{color:var(--c)}
+.lv{margin-top:16px;border:1px solid var(--th);border-radius:10px;overflow:hidden;background:var(--bg)}.lv h3{margin:0;padding:8px 10px;background:var(--c);color:#fff;font-size:1rem}
+.lv .sc{overflow-x:auto}.lv th{background:var(--th);color:var(--ink)}.lv .info{padding:0 10px 8px}
 </style>
 </head>
 <body>
@@ -99,14 +106,14 @@ textarea,input[type=text],input[type=email]{width:100%;font:inherit;font-size:1r
 
     <div class="sub hide" id="subCasual">
       <h4>தற்செயல் விடுப்பு — நாள் தேர்வு</h4>
-      <div class="info hide" id="dailyNote" style="margin:0 0 6px">தினக்கூலிப் பணியாளருக்குத் தற்செயல் விடுப்பு முழு நாள் மட்டுமே; அனுமதி விடுப்பு, மத விடுப்பு கிடையாது.</div>
+      <div class="info hide" id="dailyNote" style="margin:0 0 6px">தினக்கூலிப் பணியாளருக்குத் தற்செயல் விடுப்பு முழு நாள் மட்டுமே; அனுமதி விடுப்பு, வரையறுக்கப்பட்ட விடுப்பு கிடையாது.</div>
       <label class="opt"><input type="radio" name="dp" value="FN"> முற்பகல் அரை நாள்</label>
       <label class="opt"><input type="radio" name="dp" value="AN"> பிற்பகல் அரை நாள்</label>
       <label class="opt"><input type="radio" name="dp" value="FULL"> முழு நாள்</label>
     </div>
 
-    <div class="sub hide" id="subRel"><h4>மத விடுப்பு — அனுமதிக்கப்பட்ட நாளைத் தேர்ந்தெடுக்கவும் (ஒரு நாள் மட்டும்)</h4>
-      <select id="rRel"><option value="">-- மத விடுப்பு நாளைத் தேர்வு செய்யவும் --</option></select></div>
+    <div class="sub hide" id="subRel"><h4>வரையறுக்கப்பட்ட விடுப்பு — அனுமதிக்கப்பட்ட நாளைத் தேர்ந்தெடுக்கவும் (ஒரு நாள் மட்டும்)</h4>
+      <select id="rRel"><option value="">-- வரையறுக்கப்பட்ட விடுப்பு நாளைத் தேர்வு செய்யவும் --</option></select></div>
 
     <div id="dateWrap" class="hide">
       <label for="rStart" id="lStart">தொடக்க தேதி *</label><input type="date" id="rStart">
@@ -133,7 +140,7 @@ textarea,input[type=text],input[type=email]{width:100%;font:inherit;font-size:1r
     <label class="opt"><input type="radio" name="aprule" value="ஆம்"> ஆம்</label><label class="opt"><input type="radio" name="aprule" value="இல்லை" checked> இல்லை</label>
   </div>
   <div id="apReasonWrap"><label for="apReason">விடுப்பிற்கான காரணம் *</label><textarea id="apReason" rows="2"></textarea></div>
-  <div class="info hide" id="apRelNote">காரணம் மத விடுப்பு நாளிலிருந்து தானாக நிரப்பப்படும் (எ.கா. 24/11/2026 · கார்த்திகை தீபம் முன்னிட்டு).</div>
+  <div class="info hide" id="apRelNote">காரணம் வரையறுக்கப்பட்ட விடுப்பு நாளிலிருந்து தானாக நிரப்பப்படும் (எ.கா. 24/11/2026 · கார்த்திகை தீபம் முன்னிட்டு).</div>
   <label for="apAddr">விடுப்பின் போது முகவரி *</label><textarea id="apAddr" rows="2"></textarea>
   <label for="apDate">விண்ணப்ப நாள்</label><input type="date" id="apDate">
   <button class="btn" id="apPdf" type="button">⬇️ PDF பதிவிறக்கு</button>
@@ -172,7 +179,7 @@ textarea,input[type=text],input[type=email]{width:100%;font:inherit;font-size:1r
 const $ = s => document.querySelector(s);
 const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt = iso => iso.split('-').reverse().join('/');
-const TYPES = {permission:'அனுமதி விடுப்பு', casual:'தற்செயல் விடுப்பு', religious:'மத விடுப்பு', earned:'ஈட்டிய விடுப்பு', medical:'மருத்துவ விடுப்பு'};
+const TYPES = {permission:'அனுமதி விடுப்பு', casual:'தற்செயல் விடுப்பு', religious:'வரையறுக்கப்பட்ட விடுப்பு', earned:'ஈட்டிய விடுப்பு', medical:'மருத்துவ விடுப்பு'};
 async function api(url, body){
   const r = await fetch(url, body ? {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body)} : undefined);
   try { return await r.json(); } catch(e){ return {success:false, message:'Server பதில் புரியவில்லை'}; }
@@ -224,7 +231,7 @@ const rLib = $('#rLib'), rStaff = $('#rStaff'), rType = $('#rType');
 function chosen(name){ const x = document.querySelector('input[name=' + name + ']:checked'); return x ? x.value : ''; }
 function resetForm(){
   ['#subPerm', '#subCasual', '#subRel', '#dateWrap', '#slotWrap'].forEach(s => $(s).classList.add('hide'));
-  $('#rRel').innerHTML = '<option value="">-- மத விடுப்பு நாளைத் தேர்வு செய்யவும் --</option>';
+  $('#rRel').innerHTML = '<option value="">-- வரையறுக்கப்பட்ட விடுப்பு நாளைத் தேர்வு செய்யவும் --</option>';
   document.querySelectorAll('input[type=radio]').forEach(x => { x.checked = false; x.closest('label').classList.remove('hide'); });
   $('#dailyNote').classList.add('hide');
   $('#rStart').value = ''; $('#rEnd').value = ''; $('#balInfo').textContent = ''; $('#rMsg').innerHTML = '';
@@ -237,7 +244,7 @@ rStaff.addEventListener('change', () => {
   resetForm(); rType.innerHTML = '<option value="">-- விடுப்பு வகையைத் தேர்வு செய்யவும் --</option>';
   curStaff = libInfo && libInfo.staff.find(s => String(s.id) === rStaff.value) || null;
   if (!rStaff.value || !curStaff){ rType.disabled = true; return; }
-  // தினக்கூலிப் பணியாளருக்கு அனுமதி விடுப்பு, மத விடுப்பு இல்லை — பணியாளர் வாரியாக வகைகள்
+  // தினக்கூலிப் பணியாளருக்கு அனுமதி விடுப்பு, வரையறுக்கப்பட்ட விடுப்பு இல்லை — பணியாளர் வாரியாக வகைகள்
   rType.insertAdjacentHTML('beforeend', curStaff.types.map(t => '<option value="' + t + '">' + esc(TYPES[t]) + '</option>').join(''));
   rType.disabled = false; showBalance();
 });
@@ -254,7 +261,7 @@ rType.addEventListener('change', async () => {
   if (t === 'religious'){
     const j = await api('/leave/api/religious');
     if (j.success && j.rows.length) $('#rRel').insertAdjacentHTML('beforeend', j.rows.map(r => '<option value="' + esc(r.date) + '">' + esc(fmt(r.date)) + (r.name ? ' · ' + esc(r.name) : '') + '</option>').join(''));
-    else $('#rRel').innerHTML = '<option value="">மத விடுப்புத் தேதிகள் ஏற்றப்படவில்லை</option>';
+    else $('#rRel').innerHTML = '<option value="">வரையறுக்கப்பட்ட விடுப்புத் தேதிகள் ஏற்றப்படவில்லை</option>';
   }
   showBalance();
 });
@@ -286,7 +293,7 @@ async function showBalance(){
   $('#balInfo').textContent = t === 'casual'
     ? 'தற்செயல் விடுப்பு ' + j.year + ': எடுத்தது ' + j.casual_used + ' · மீதம் ' + (j.casual_total - j.casual_used) + ' நாட்கள் (மொத்தம் ' + j.casual_total + ')'
     : t === 'religious'
-    ? 'மத விடுப்பு ' + j.year + ': எடுத்தது ' + j.religious_used + ' · மீதம் ' + (j.religious_total - j.religious_used) + ' நாட்கள் (மொத்தம் ' + j.religious_total + ')'
+    ? 'வரையறுக்கப்பட்ட விடுப்பு ' + j.year + ': எடுத்தது ' + j.religious_used + ' · மீதம் ' + (j.religious_total - j.religious_used) + ' நாட்கள் (மொத்தம் ' + j.religious_total + ')'
     : 'இம்மாத அனுமதி விடுப்பு: ' + j.permission_used + ' / ' + j.permission_max;
 }
 $('#rSubmit').addEventListener('click', async () => {
@@ -294,7 +301,7 @@ $('#rSubmit').addEventListener('click', async () => {
   const body = {staff_id: +rStaff.value, leave_type: t, start_date: $('#rStart').value, end_date: $('#rEnd').value || $('#rStart').value};
   if (!rStaff.value || !t){ out.innerHTML = '<div class="msg bad">நூலகம், பணியாளர், விடுப்பு வகையைத் தேர்ந்தெடுக்கவும்.</div>'; return; }
   if (t === 'religious'){ body.start_date = body.end_date = $('#rRel').value; }
-  if (!body.start_date){ out.innerHTML = '<div class="msg bad">' + (t === 'religious' ? 'மத விடுப்பு நாளைத் தேர்ந்தெடுக்கவும்.' : 'தேதியைத் தேர்ந்தெடுக்கவும்.') + '</div>'; return; }
+  if (!body.start_date){ out.innerHTML = '<div class="msg bad">' + (t === 'religious' ? 'வரையறுக்கப்பட்ட விடுப்பு நாளைத் தேர்ந்தெடுக்கவும்.' : 'தேதியைத் தேர்ந்தெடுக்கவும்.') + '</div>'; return; }
   if (t === 'permission'){ body.perm_kind = chosen('pk'); body.perm_slot = $('#rSlot').value; }
   if (t === 'casual'){ body.day_part = chosen('dp'); }
   const btn = $('#rSubmit'); btn.disabled = true;
@@ -347,15 +354,26 @@ async function loadHistory(){
   const cur = j.year === j.currentYear;          // நடப்பு ஆண்டு: ஈட்டிய / மருத்துவ விடுப்பு வழக்கம்போல்; முடிந்த ஆண்டு: ஆண்டுவாரி மொத்தம் மட்டும்
   const recs = cur ? j.records : j.records.filter(r => r.type !== 'earned' && r.type !== 'medical');
   const perm = Object.keys(j.permByMonth).map(m => MON[m] + ' ' + j.permByMonth[m]).join(' · ');
+  const st = hInfo && hInfo.staff.find(x => String(x.id) === hStaff.value);
+  // பணியாளருக்குப் பொருந்தும் வகைகள் (பழைய பதிவு இருந்தால் அதுவும்); முடிந்த ஆண்டில் ஈட்டிய / மருத்துவம் கீழே ஆண்டுவாரியாக
+  const show = ['permission', 'casual', 'religious', 'earned', 'medical'].filter(t =>
+    (cur || (t !== 'earned' && t !== 'medical')) && (!st || st.types.includes(t) || recs.some(r => r.type === t)));
+  const cell = (t, label, val) => show.includes(t) ? '<div class="st ' + t + '">' + label + '<b>' + val + '</b></div>' : '';
+  const tableHtml = t => {
+    const rows = recs.filter(r => r.type === t);
+    return '<div class="lv ' + t + '"><h3>' + TYPES[t] + '</h3><div class="sc"><table><thead><tr><th>தேதி</th><th>வகை</th><th>விவரம்</th><th>நாட்கள்</th></tr></thead><tbody>' +
+      (rows.length ? rows.map(r => '<tr><td>' + esc(fmt(r.start)) + (r.start === r.end ? '' : '<br>– ' + esc(fmt(r.end))) + '</td><td>' + esc(r.typeLabel) + '</td><td>' + esc(r.detail) + '</td><td>' + (t === 'permission' ? '–' : r.days) + '</td></tr>').join('')
+        : '<tr><td colspan="4">பதிவுகள் இல்லை.</td></tr>') + '</tbody></table></div>' +
+      (t === 'permission' && perm ? '<div class="info">மாதவாரி: ' + esc(perm) + '</div>' : '') + '</div>';
+  };
   $('#hOut').innerHTML =
-    '<div class="stats"><div>தற்செயல் (எடுத்தது)<b>' + s.casual + '</b></div><div>தற்செயல் (மீதம்)<b>' + left + '</b></div>' +
-    '<div>அனுமதி விடுப்பு<b>' + s.permission + '</b></div><div>மத விடுப்பு (எடுத்தது / ' + j.religiousTotal + ')<b>' + s.religious + '</b></div>' +
-    (cur ? '<div>ஈட்டிய (நாட்கள்)<b>' + s.earned + '</b></div><div>மருத்துவ (நாட்கள்)<b>' + s.medical + '</b></div>' : '') +
-    '</div>' +
-    (perm ? '<div class="info">அனுமதி விடுப்பு மாதவாரி: ' + esc(perm) + '</div>' : '') +
-    '<div style="overflow-x:auto;margin-top:10px"><table><thead><tr><th>தேதி</th><th>வகை</th><th>விவரம்</th><th>நாட்கள்</th></tr></thead><tbody>' +
-    (recs.length ? recs.map(r => '<tr><td>' + esc(fmt(r.start)) + (r.start === r.end ? '' : '<br>– ' + esc(fmt(r.end))) + '</td><td>' + esc(r.typeLabel) + '</td><td>' + esc(r.detail) + '</td><td>' + (r.type === 'permission' ? '–' : r.days) + '</td></tr>').join('')
-      : '<tr><td colspan="4">இந்த ஆண்டில் விடுப்புப் பதிவுகள் இல்லை.</td></tr>') + '</tbody></table></div>' + longTermHtml(j.longTerm || []);
+    '<div class="stats">' +
+    (show.includes('casual') ? '<div class="grp casual"><h4>தற்செயல் விடுப்பு</h4><p>எடுத்தது<b>' + s.casual + '</b></p><p>மீதம்<b>' + left + '</b></p></div>' : '') +
+    cell('permission', 'அனுமதி விடுப்பு', s.permission) +
+    cell('religious', 'வரையறுக்கப்பட்ட விடுப்பு (எடுத்தது / ' + j.religiousTotal + ')', s.religious) +
+    cell('earned', 'ஈட்டிய விடுப்பு எடுத்தது', s.earned) +
+    cell('medical', 'மருத்துவ விடுப்பு எடுத்தது', s.medical) +
+    '</div>' + show.map(tableHtml).join('') + longTermHtml(j.longTerm || []);
 }
 function longTermHtml(lt){
   if (!lt.length) return '';
@@ -375,7 +393,7 @@ aStaff.addEventListener('change', async () => {
   const j = await api('/leave/api/apply-list?staff_id=' + aStaff.value);
   if (!j.success){ out.innerHTML = '<div class="msg bad">' + esc(j.message) + '</div>'; return; }
   if (j.message) $('#apRule').textContent = j.message.replace('விண்ணப்பம் தயாரிக்கும் காலக்கெடு முடிவடைந்துவிட்டது. ', 'விண்ணப்பக் காலக்கெடு — ') + ' நிரந்தரப் பணியாளர்களுக்கு மட்டும்.';
-  if (!j.records.length){ out.innerHTML = '<div class="info">கடந்த 60 நாட்களில் தொடங்கிய (அல்லது வரவிருக்கும்) தற்செயல் / மத / ஈட்டிய / மருத்துவ விடுப்புப் பதிவுகள் இல்லை.</div>'; return; }
+  if (!j.records.length){ out.innerHTML = '<div class="info">கடந்த 60 நாட்களில் தொடங்கிய (அல்லது வரவிருக்கும்) தற்செயல் / வரையறுக்கப்பட்ட / ஈட்டிய / மருத்துவ விடுப்புப் பதிவுகள் இல்லை.</div>'; return; }
   out.innerHTML = j.records.map(r => {
     const when = esc(fmt(r.start)) + (r.start === r.end ? '' : ' முதல் ' + esc(fmt(r.end)) + ' வரை');
     const left = r.eligible

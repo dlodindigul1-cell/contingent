@@ -471,14 +471,14 @@ CREATE UNIQUE INDEX IF NOT EXISTS uq_staff_daily
   ON library_staff(library_id, seq) WHERE is_daily_wage;
 CREATE INDEX IF NOT EXISTS idx_staff_library ON library_staff(library_id);
 
--- மத விடுப்புக்கு அனுமதிக்கப்பட்ட தேதிகள் (Admin ஏற்றுவது)
+-- வரையறுக்கப்பட்ட விடுப்புக்கு அனுமதிக்கப்பட்ட தேதிகள் (Admin ஏற்றுவது)
 CREATE TABLE IF NOT EXISTS religious_holidays (
   holiday_date DATE PRIMARY KEY,
   name         TEXT NOT NULL DEFAULT ''
 );
 
 -- பணியாளர் விடுப்புப் பதிவுகள் (Phase 2-ல் பயன்படும்)
---  leave_type: permission = அனுமதி, casual = தற்செயல், religious = மத, earned = ஈட்டிய, medical = மருத்துவ
+--  leave_type: permission = அனுமதி, casual = தற்செயல், religious = வரையறுக்கப்பட்ட, earned = ஈட்டிய, medical = மருத்துவ
 --  day_part  : casual-க்கு FN (முற்பகல்) / AN (பிற்பகல்) / FULL (முழு நாள்); மற்றவைக்கு NULL
 --  perm_kind : permission-க்கு 'start' (பணி துவங்கும்போது) / 'end' (பணி முடியும்போது)
 CREATE TABLE IF NOT EXISTS staff_leave_records (

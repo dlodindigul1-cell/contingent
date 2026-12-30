@@ -206,13 +206,13 @@ from receipts_module import _group_of, LIB_GROUPS
 
 IST = ZoneInfo('Asia/Kolkata')
 OFFICE_NAME = 'மாவட்ட நூலக அலுவலகம்'
-RL_YEARLY = 3                       # மத (வரையறுக்கப்பட்ட) விடுப்பு — ஆண்டுக்கு அதிகபட்சம் 3 நாட்கள் (ஜனவரி–டிசம்பர்)
+RL_YEARLY = 3                       # வரையறுக்கப்பட்ட விடுப்பு — ஆண்டுக்கு அதிகபட்சம் 3 நாட்கள் (ஜனவரி–டிசம்பர்)
 CL_YEARLY = 12                      # தற்செயல் விடுப்பு — ஆண்டுக்கு (ஜனவரி–டிசம்பர்)
 PERMISSION_MAX_PER_MONTH = 2
 DAILY_BLOCKED_TYPES = ('permission', 'religious')   # தினக்கூலிப் பணியாளருக்கு இல்லாத விடுப்பு வகைகள்
 
 LEAVE_TYPES = {
-    'permission': 'அனுமதி விடுப்பு', 'casual': 'தற்செயல் விடுப்பு', 'religious': 'மத விடுப்பு',
+    'permission': 'அனுமதி விடுப்பு', 'casual': 'தற்செயல் விடுப்பு', 'religious': 'வரையறுக்கப்பட்ட விடுப்பு',
     'earned': 'ஈட்டிய விடுப்பு', 'medical': 'மருத்துவ விடுப்பு',
 }
 DAY_PARTS = {'FN': 'முற்பகல் அரை நாள்', 'AN': 'பிற்பகல் அரை நாள்', 'FULL': 'முழு நாள்'}
@@ -241,7 +241,7 @@ def category_of(lib_type):
 
 def allowed_types(lib_type, daily=False):
     """ஈட்டிய, மருத்துவ விடுப்பு ஊர்ப்புற நூலகப் பணியாளர்களுக்குக் கிடையாது.
-    தினக்கூலிப் பணியாளர்களுக்கு அனுமதி விடுப்பு, மத விடுப்பு இரண்டும் கிடையாது."""
+    தினக்கூலிப் பணியாளர்களுக்கு அனுமதி விடுப்பு, வரையறுக்கப்பட்ட விடுப்பு இரண்டும் கிடையாது."""
     rural = _group_of(lib_type) == 'ஊர்ப்புற நூலகங்கள்'
     return [k for k in LEAVE_TYPES
             if not (rural and k in ('earned', 'medical'))
@@ -403,14 +403,14 @@ def validate(p, exclude_id=None):
             raise ValueError(f'தற்செயல் விடுப்பு {start.year}-ல் மீதம் {CL_YEARLY - used:g} நாட்கள் மட்டுமே; கேட்பது {days:g} நாட்கள்.')
         rec['day_part'] = part
     elif lt == 'religious':
-        end, days = start, 1                 # மத விடுப்பு — குறிப்பிட்ட ஒரே நாள் மட்டும்
+        end, days = start, 1                 # வரையறுக்கப்பட்ட விடுப்பு — குறிப்பிட்ட ஒரே நாள் மட்டும்
         if not db.fetch_one('SELECT 1 AS x FROM religious_holidays LIMIT 1'):
-            raise ValueError('மத விடுப்புத் தேதிகள் இன்னும் ஏற்றப்படவில்லை.')
+            raise ValueError('வரையறுக்கப்பட்ட விடுப்புத் தேதிகள் இன்னும் ஏற்றப்படவில்லை.')
         if not db.fetch_one('SELECT 1 AS x FROM religious_holidays WHERE holiday_date = %s', (start,)):
-            raise ValueError(f'{_fmt(start)} மத விடுப்பு நாள் அல்ல. மத விடுப்பு அனுமதிக்கப்பட்ட தேதியில் மட்டுமே எடுக்க முடியும்.')
+            raise ValueError(f'{_fmt(start)} வரையறுக்கப்பட்ட விடுப்பு நாள் அல்ல. வரையறுக்கப்பட்ட விடுப்பு அனுமதிக்கப்பட்ட தேதியில் மட்டுமே எடுக்க முடியும்.')
         used = religious_used(sid, start.year, exclude_id)
         if used + 1 > RL_YEARLY:
-            raise ValueError(f'மத விடுப்பு ஆண்டுக்கு அதிகபட்சம் {RL_YEARLY} நாட்கள் மட்டுமே; {start.year}-ல் ஏற்கனவே {used:g} நாட்கள் எடுத்துள்ளீர்கள்.')
+            raise ValueError(f'வரையறுக்கப்பட்ட விடுப்பு ஆண்டுக்கு அதிகபட்சம் {RL_YEARLY} நாட்கள் மட்டுமே; {start.year}-ல் ஏற்கனவே {used:g} நாட்கள் எடுத்துள்ளீர்கள்.')
     else:
         if end < start: raise ValueError('முடிவு தேதி தொடக்க தேதிக்கு முன் இருக்க முடியாது.')
         # ஈட்டிய / மருத்துவ: முடியும் நாள் வெள்ளி / இரண்டாம் சனி / அரசு விடுமுறை எனில் கணக்கில் சேராது

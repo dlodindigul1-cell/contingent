@@ -219,7 +219,7 @@ def do_staff(raw):
 
 
 def do_religious(raw):
-    """மத விடுப்பு தேதிகள்: A தேதி, B பெயர் (விருப்பம்). முதல் வரி தலைப்பு."""
+    """வரையறுக்கப்பட்ட விடுப்பு தேதிகள்: A தேதி, B பெயர் (விருப்பம்). முதல் வரி தலைப்பு."""
     items, skipped = {}, []
     for r in read_rows(raw):
         v = cell(r, 0)
@@ -857,7 +857,7 @@ IMPORTERS = {
     "holidays":   (do_holidays,   "அரசு விடுமுறை (HOLIDAYS)"),
     "leave":      (do_leave,      "பணியாளர் விடுப்பு (staff leave days)"),
     "staff":      (do_staff,      "நூலகப் பணியாளர் விவரம்"),
-    "religious":  (do_religious,  "மத விடுப்பு தேதிகள்"),
+    "religious":  (do_religious,  "வரையறுக்கப்பட்ட விடுப்பு தேதிகள்"),
     "rent":       (do_rent,       "வாடகை (RENT)"),
     "dailywage":  (do_dailywage,  "தினக்கூலி அனுமதி (DAILYWAGES PERMISSION)"),
     "claims":     (do_claims,     "பழைய contingent பதிவுகள் (contingent)"),
