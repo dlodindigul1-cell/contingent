@@ -224,6 +224,10 @@ async function loadStaff(libSel, staffSel){
   if (!j.success) return null;
   staffSel.insertAdjacentHTML('beforeend', j.staff.map(s => '<option value="' + s.id + '">' + esc(s.label) + '</option>').join(''));
   staffSel.disabled = false;
+  if (j.staff.length === 1){          // ஒரே ஒரு பணியாளர்: தானாகத் தேர்வு (அழைத்த இடத்தில் விவரம் அமைந்த பின்)
+    staffSel.value = j.staff[0].id;
+    setTimeout(() => staffSel.dispatchEvent(new Event('change')));
+  }
   return j;
 }
 
