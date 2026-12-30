@@ -1,14 +1,12 @@
 """நிரந்தரப் பணியாளர் (பணியாளர் எண் உள்ளவர்) விடுப்பு விண்ணப்பம் — தற்செயல் / ஈட்டிய / மருத்துவ விடுப்பு.
 விடுப்புப் பதிவுக்குப் பின், பதிவான விவரங்கள் தானாக நிரப்பப்படும்; பணியாளர் மீதமுள்ள விவரங்களை நிரப்பியதும்
-PDF நேரடியாகப் பதிவிறக்கலாம் அல்லது Brevo (mailer.py) மூலம் மின்னஞ்சலில் பெறலாம்.
+PDF-ஐப் பதிவிறக்க லிங்க் மூலம் தமது மொபைலில் நேரடியாகப் பெறலாம்.
 தினக்கூலிப் பணியாளர்களுக்குக் கிடையாது."""
 import datetime as dt
-import time
 
 from flask import Blueprint, jsonify, request, Response
 
 import db
-import mailer
 import date_settings
 from leave_module import (_record_json, _staff_row, casual_used, _fmt, _today, CL_YEARLY, RL_YEARLY, religious_used, DAY_PARTS,
                           holiday_map, trim_trailing, attached_days, counted_days, off_label, religious_name)
@@ -34,10 +32,6 @@ def _deadline_msg():
 
 def _deadline(r):
     return r['start_date'] + dt.timedelta(days=_limit(r['leave_type']))
-
-
-_MAIL_LOG = {}            # staff_id -> [நேரங்கள்] — பொதுப் பக்கம் என்பதால் மின்னஞ்சல் தவறாகப் பயன்படுவதைத் தடுக்க
-_MAIL_MAX_PER_HOUR = 5
 
 
 def _s(v, n=500):
@@ -254,7 +248,7 @@ def build_pdf(title, rows, apply_date):
 def _prepare(p):
     r, staff = _record(p.get('record_id'))
     title, rows, apply_date = _form(r, staff, p)
-    return r, staff, build_pdf(title, rows, apply_date), title
+    return r, staff, build_pdf(title, rows, apply_date)
 
 
 def _filename(r, staff):
@@ -302,36 +296,8 @@ def apply_info():
 def apply_pdf():
     p = request.get_json(silent=True) or {}
     try:
-        r, staff, pdf, _ = _prepare(p)
+        r, staff, pdf = _prepare(p)
     except ValueError as e:
         return jsonify(success=False, message=str(e)), 400
     return Response(pdf, mimetype='application/pdf',
                     headers={'Content-Disposition': f'attachment; filename="{_filename(r, staff)}"'})
-
-
-@leave_apply.post('/leave/api/apply/email')
-def apply_email():
-    p = request.get_json(silent=True) or {}
-    to = mailer.valid_emails(p.get('email'))[:1]
-    if not to:
-        return jsonify(success=False, message='சரியான மின்னஞ்சல் முகவரியை உள்ளிடவும்.')
-    if not mailer.configured():
-        return jsonify(success=False, message='மின்னஞ்சல் அமைப்பு இன்னும் சேர்க்கப்படவில்லை; PDF-ஐ நேரடியாகப் பதிவிறக்கவும்.')
-    try:
-        r, staff, pdf, title = _prepare(p)
-    except ValueError as e:
-        return jsonify(success=False, message=str(e))
-    now = time.time()
-    log = [t for t in _MAIL_LOG.get(staff['id'], []) if now - t < 3600]
-    if len(log) >= _MAIL_MAX_PER_HOUR:
-        return jsonify(success=False, message='ஒரு மணி நேரத்தில் அதிகமான மின்னஞ்சல் கோரிக்கைகள்; PDF-ஐ நேரடியாகப் பதிவிறக்கவும்.')
-    body = (f"<div style='font-family:Arial,sans-serif;font-size:14px'><p>வணக்கம் <b>{staff['staff_name']}</b>,</p>"
-            f"<p>உங்கள் <b>{title}</b> (PDF) இணைக்கப்பட்டுள்ளது. அச்சிட்டு, கையொப்பமிட்டு அலுவலகத்தில் சமர்ப்பிக்கவும்.</p>"
-            "<p style='font-size:12px;color:#64748b'>தமிழ்நாடு அரசு பொது நூலகத்துறை — திண்டுக்கல் மாவட்ட நூலக ஆணைக்குழு</p></div>")
-    try:
-        mailer.send_email(to, title, body, [(_filename(r, staff), pdf)])
-    except RuntimeError as e:
-        return jsonify(success=False, message=str(e))
-    log.append(now)
-    _MAIL_LOG[staff['id']] = log
-    return jsonify(success=True, message='விண்ணப்பம் ' + mailer.mask_email(to[0]) + ' முகவரிக்கு அனுப்பப்பட்டது.')

@@ -58,8 +58,8 @@ th{background:var(--sky);color:var(--navy)}
 .stats{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}
 .ovl{position:fixed;inset:0;background:rgba(15,42,92,.55);display:none;align-items:flex-start;justify-content:center;overflow-y:auto;padding:14px;z-index:50}
 .ovl.on{display:flex}.ovl .box{width:100%;max-width:520px;margin:auto}
-textarea,input[type=text],input[type=email]{width:100%;font:inherit;font-size:1rem;padding:10px;border:1px solid var(--line);border-radius:8px;background:#fff}
-.btn.alt{background:var(--blue)}.btn.gray{background:#6b7280}
+textarea,input[type=text]{width:100%;font:inherit;font-size:1rem;padding:10px;border:1px solid var(--line);border-radius:8px;background:#fff}
+.btn.alt{background:var(--blue)}a.btn.dl{display:block;box-sizing:border-box;text-align:center;text-decoration:none;margin-top:10px;background:#1e7d46}.btn.gray{background:#6b7280}
 .lt details{background:#f2f7ff;border-radius:10px;margin:6px 0;padding:0}.lt summary{cursor:pointer;padding:10px 12px;display:flex;justify-content:space-between;gap:10px;font-weight:600;color:var(--navy);list-style:none}.lt summary::-webkit-details-marker{display:none}.lt summary b{font-size:1.15rem}.lt .in2{padding:0 12px 10px;overflow-x:auto}
 .ap-it{display:flex;justify-content:space-between;align-items:center;gap:10px;border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:8px 0;background:#fff}.ap-it small{display:block;color:#64748b}.ap-it.off{background:#f6f6f6;color:#6b7280}
 .mini{margin-left:6px;background:#1f5fae;color:#fff;border:0;border-radius:6px;padding:2px 8px;font:inherit;font-size:.85rem;cursor:pointer}
@@ -144,9 +144,8 @@ textarea,input[type=text],input[type=email]{width:100%;font:inherit;font-size:1r
   <div class="info hide" id="apRelNote">காரணம் வரையறுக்கப்பட்ட விடுப்பு நாளிலிருந்து தானாக நிரப்பப்படும் (எ.கா. 24/11/2026 · கார்த்திகை தீபம் முன்னிட்டு).</div>
   <label for="apAddr">விடுப்பின் போது முகவரி *</label><textarea id="apAddr" rows="2"></textarea>
   <label for="apDate">விண்ணப்ப நாள்</label><input type="date" id="apDate">
-  <button class="btn" id="apPdf" type="button">⬇️ PDF பதிவிறக்கு</button>
-  <label for="apEmail" style="margin-top:16px">அல்லது மின்னஞ்சலில் பெற (விருப்பம்)</label><input type="email" id="apEmail" placeholder="உங்கள் மின்னஞ்சல்">
-  <button class="btn alt" id="apMail" type="button">✉️ மின்னஞ்சலில் அனுப்பு</button>
+  <button class="btn" id="apPdf" type="button">✅ விண்ணப்பம் தயாரி</button>
+  <div id="apLink"></div>
   <button class="btn gray" id="apClose" type="button">மூடு</button>
   <div id="apMsg"></div>
 </div></div>
@@ -422,7 +421,7 @@ async function openApply(id){
   $('#apReasonWrap').classList.toggle('hide', j.leaveType === 'religious');
   $('#apRelNote').classList.toggle('hide', j.leaveType !== 'religious');
   $('#apMedWrap').classList.toggle('hide', j.leaveType !== 'medical');
-  $('#apDate').value = j.today; $('#apMsg').innerHTML = '';
+  $('#apDate').value = j.today; clearLink();
   $('#apDate').dataset.t = j.leaveType;
   $('#applyModal').classList.add('on');
 }
@@ -433,22 +432,35 @@ function apBody(){
   }
   return b;
 }
-$('#apClose').addEventListener('click', () => $('#applyModal').classList.remove('on'));
+$('#apClose').addEventListener('click', () => { clearLink(); $('#applyModal').classList.remove('on'); });
+/* பதிவிறக்க லிங்க் — படிவத்தில் மாற்றம் செய்தால் பழைய லிங்க் நீக்கப்படும் */
+let apUrl = null, apVer = 0;
+function clearLink(){
+  apVer++;
+  if (apUrl){ URL.revokeObjectURL(apUrl); apUrl = null; }
+  $('#apLink').innerHTML = ''; $('#apMsg').innerHTML = '';
+}
+['input', 'change'].forEach(ev => $('#applyModal').addEventListener(ev, clearLink));
 $('#apPdf').addEventListener('click', async () => {
   const btn = $('#apPdf'), out = $('#apMsg'); btn.disabled = true;
+  clearLink();
+  const ver = apVer;
+  const fail = m => { out.innerHTML = '<div class="msg bad">⚠️ ' + esc(m) + '</div>'; };
   try {
     const r = await fetch('/leave/api/apply/pdf', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(apBody())});
-    if (!r.ok){ const j = await r.json().catch(() => ({})); out.innerHTML = '<div class="msg bad">⚠️ ' + esc(j.message || 'PDF உருவாக்க இயலவில்லை') + '</div>'; return; }
-    const blob = await r.blob(), a = document.createElement('a');
-    a.href = URL.createObjectURL(blob); a.download = 'leave_application.pdf'; document.body.appendChild(a); a.click(); a.remove();
-    out.innerHTML = '<div class="msg ok">✅ PDF பதிவிறக்கப்பட்டது.</div>';
+    if (!r.ok){ const j = await r.json().catch(() => ({})); if (ver === apVer) fail(j.message || 'PDF உருவாக்க இயலவில்லை'); return; }
+    const blob = await r.blob();
+    if (ver !== apVer) return;           // இடையில் படிவம் மாற்றப்பட்டது / மூடப்பட்டது
+    const name = /filename="([^"]+)"/.exec(r.headers.get('Content-Disposition') || '');
+    apUrl = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.className = 'btn dl'; a.href = apUrl; a.download = name ? name[1] : 'leave_application.pdf';
+    a.textContent = '📥 உங்கள் விடுப்பு விண்ணப்பத்தை டவுன்லோட் செய்ய இங்கே கிளிக் செய்யவும்';
+    $('#apLink').appendChild(a);
+    a.scrollIntoView({behavior: 'smooth', block: 'nearest'});
+  } catch (e) {
+    fail('இணைய இணைப்பைச் சரிபார்த்து மீண்டும் முயற்சிக்கவும்.');
   } finally { btn.disabled = false; }
-});
-$('#apMail').addEventListener('click', async () => {
-  const btn = $('#apMail'), out = $('#apMsg'); btn.disabled = true;
-  const j = await api('/leave/api/apply/email', Object.assign(apBody(), {email: $('#apEmail').value}));
-  btn.disabled = false;
-  out.innerHTML = '<div class="msg ' + (j.success ? 'ok' : 'bad') + '">' + (j.success ? '✅ ' : '⚠️ ') + esc(j.message) + '</div>';
 });
 
 loadLibs();
