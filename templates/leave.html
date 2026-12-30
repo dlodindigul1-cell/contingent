@@ -70,6 +70,7 @@ textarea,input[type=text],input[type=email]{width:100%;font:inherit;font-size:1r
 .stats .st,.stats .grp{background:var(--bg);border-left:5px solid var(--c)}.stats .st b{color:var(--c)}
 .stats .grp{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;column-gap:8px}.grp h4{grid-column:1/-1;margin:0;color:var(--c)}.grp p{margin:0}.grp p b{color:var(--c)}
 .lv{margin-top:16px;border:1px solid var(--th);border-radius:10px;overflow:hidden;background:var(--bg)}.lv h3{margin:0;padding:8px 10px;background:var(--c);color:#fff;font-size:1rem}
+.lv h3{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 10px}.lv h3 span{font-weight:600}
 .lv .sc{overflow-x:auto}.lv th{background:var(--th);color:var(--ink)}.lv .info{padding:0 10px 8px}
 </style>
 </head>
@@ -361,7 +362,7 @@ async function loadHistory(){
   const cell = (t, label, val) => show.includes(t) ? '<div class="st ' + t + '">' + label + '<b>' + val + '</b></div>' : '';
   const tableHtml = t => {
     const rows = recs.filter(r => r.type === t);
-    return '<div class="lv ' + t + '"><h3>' + TYPES[t] + '</h3><div class="sc"><table><thead><tr><th>தேதி</th><th>வகை</th><th>விவரம்</th><th>நாட்கள்</th></tr></thead><tbody>' +
+    return '<div class="lv ' + t + '"><h3>' + TYPES[t] + '<span>இதுவரை எடுத்தது: ' + s[t] + (t === 'permission' ? ' முறை' : s[t] === 1 ? ' நாள்' : ' நாட்கள்') + '</span></h3><div class="sc"><table><thead><tr><th>தேதி</th><th>வகை</th><th>விவரம்</th><th>நாட்கள்</th></tr></thead><tbody>' +
       (rows.length ? rows.map(r => '<tr><td>' + esc(fmt(r.start)) + (r.start === r.end ? '' : '<br>– ' + esc(fmt(r.end))) + '</td><td>' + esc(r.typeLabel) + '</td><td>' + esc(r.detail) + '</td><td>' + (t === 'permission' ? '–' : r.days) + '</td></tr>').join('')
         : '<tr><td colspan="4">பதிவுகள் இல்லை.</td></tr>') + '</tbody></table></div>' +
       (t === 'permission' && perm ? '<div class="info">மாதவாரி: ' + esc(perm) + '</div>' : '') + '</div>';
