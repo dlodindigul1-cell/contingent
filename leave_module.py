@@ -735,8 +735,11 @@ def leave_today():
         "SELECT r.*, s.staff_name, s.staff_no, s.is_daily_wage, l.name AS lib FROM staff_leave_records r "
         "JOIN library_staff s ON s.id = r.staff_id JOIN libraries l ON l.id = s.library_id "
         "WHERE (NOT l.is_test OR l.is_office) AND r.start_date <= %s AND r.end_date >= %s ORDER BY l.is_office DESC, l.id, r.id", (today, today))
+    # பணியாளர் எண் இன்றி பெயர் மட்டும், A–Z வரிசையில் (முகப்புப் பட்டியல் + கார்டு இரண்டுக்கும்)
+    name_of = lambda r: staff_label(r['staff_name'], '', r['is_daily_wage'], r['lib'])
+    rows = sorted(rows, key=lambda r: name_of(r).strip().casefold())
     return jsonify(success=True, date=today.isoformat(), count=len(rows), rows=[{
-        'label': staff_label(r['staff_name'], r['staff_no'], r['is_daily_wage'], r['lib']), 'library': r['lib'],
+        'label': name_of(r), 'library': r['lib'],
         'type': r['leave_type'], 'typeLabel': LEAVE_TYPES[r['leave_type']], 'detail': describe(r)} for r in rows])
 
 
