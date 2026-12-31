@@ -587,11 +587,97 @@ def leave_religious_dates():
     return jsonify(success=True, rows=[{'date': r['holiday_date'].isoformat(), 'name': r['name']} for r in rows])
 
 
+# ---------------------------------------------------------------- பொதுப் பதிவுக்கான தேதி விதிகள் (Admin திருத்தத்துக்குப் பொருந்தாது)
+def next_religious(sid):
+    """இன்று அல்லது அடுத்து வரும், இப்பணியாளர் இன்னும் பதிவு செய்யாத முதல் வரையறுக்கப்பட்ட விடுப்பு நாள்."""
+    return db.fetch_one(
+        "SELECT h.holiday_date, h.name FROM religious_holidays h WHERE h.holiday_date >= %s AND NOT EXISTS ("
+        "SELECT 1 FROM staff_leave_records r WHERE r.staff_id = %s AND r.leave_type = 'religious' AND r.start_date = h.holiday_date) "
+        "ORDER BY h.holiday_date LIMIT 1", (_today(), sid))
+
+
+def span_end(lt, start, num):
+    """தொடக்க நாள் + நாட்கள் எண்ணிக்கை -> (முடிவு நாள், கணக்கில் வரும் நாட்கள்).
+    தற்செயல்: விடுமுறை நாட்களைத் தவிர்த்து num பணி நாட்கள். ஈட்டிய / மருத்துவ: தொடர்ச்சியான num நாட்கள்."""
+    try:
+        n = int(str(num).strip())
+    except ValueError:
+        raise ValueError('எத்தனை நாட்கள் என்பதை இடவும்.')
+    top = CL_YEARLY if lt == 'casual' else 365
+    if not 1 <= n <= top:
+        raise ValueError(f'நாட்கள் 1 முதல் {top} வரை இருக்கலாம்.')
+    hmap = holiday_map(start - dt.timedelta(days=1), start + dt.timedelta(days=n + 60))
+    if lt == 'casual':
+        if off_label(start, hmap):
+            raise ValueError(f'{_fmt(start)} விடுமுறை நாள் ({off_label(start, hmap)}). பணி நாளைத் தேர்ந்தெடுக்கவும்.')
+        end, got = start, 1
+        while got < n:
+            end += dt.timedelta(days=1)
+            if not off_label(end, hmap): got += 1
+        return end, n
+    end = start + dt.timedelta(days=n - 1)
+    eff, _cut = trim_trailing(start, end, hmap)
+    if eff < start:
+        raise ValueError('தேர்ந்தெடுத்த நாட்கள் அனைத்தும் வார விடுமுறை / அரசு விடுமுறை; விடுப்பு எடுக்கத் தேவையில்லை.')
+    return end, (eff - start).days + 1
+
+
+def apply_date_rules(p):
+    """பொதுப் பதிவு: தேதிகளை Server-ஏ நிர்ணயிக்கும்."""
+    p = dict(p)
+    lt = str(p.get('leave_type') or '')
+    if lt == 'permission':
+        if _d(p.get('start_date')) != _today():
+            raise ValueError('அனுமதி விடுப்பை இன்றைய தேதிக்கு மட்டுமே பதிவு செய்ய முடியும்.')
+        p['end_date'] = p['start_date']
+    elif lt == 'religious':
+        try:
+            r = next_religious(int(p.get('staff_id')))
+        except (TypeError, ValueError):
+            raise ValueError('பணியாளரைத் தேர்ந்தெடுக்கவும்.')
+        if not r or r['holiday_date'] != _d(p.get('start_date')):
+            raise ValueError('அடுத்து வரும் வரையறுக்கப்பட்ட விடுப்பு நாளை மட்டுமே பதிவு செய்ய முடியும். பக்கத்தைப் புதுப்பிக்கவும்.')
+        p['end_date'] = p['start_date']
+    elif lt in ('earned', 'medical') or (lt == 'casual' and p.get('day_part') == 'FULL'):
+        end, _n = span_end(lt, _d(p.get('start_date'), 'தொடக்க தேதி'), p.get('num_days'))
+        p['end_date'] = end.isoformat()
+    else:
+        p['end_date'] = p.get('start_date')
+    return p
+
+
+@leave.get('/leave/api/next-religious')
+def leave_next_religious():
+    try:
+        sid = int(request.args.get('staff_id'))
+    except (TypeError, ValueError):
+        return jsonify(success=False, message='பணியாளரைத் தேர்ந்தெடுக்கவும்.')
+    r = next_religious(sid)
+    if not r:
+        return jsonify(success=False, message='அடுத்து வரும் வரையறுக்கப்பட்ட விடுப்பு நாள் ஏற்றப்படவில்லை. அலுவலகத்தைத் தொடர்பு கொள்ளவும்.')
+    return jsonify(success=True, date=r['holiday_date'].isoformat(), name=r['name'] or '')
+
+
+@leave.get('/leave/api/span')
+def leave_span():
+    try:
+        start = _d(request.args.get('start'), 'தொடக்க தேதி')
+        end, days = span_end(request.args.get('type'), start, request.args.get('num'))
+    except ValueError as e:
+        return jsonify(success=False, message=str(e))
+    return jsonify(success=True, end=end.isoformat(), days=days, calendar=(end - start).days + 1)
+
+
+@leave.get('/leave/api/server-date')
+def leave_server_date():
+    return jsonify(success=True, today=_today().isoformat())
+
+
 @leave.post('/leave/api/register')
 def leave_register():
     p = request.get_json(silent=True) or {}
     try:
-        rec = validate(p)
+        rec = validate(apply_date_rules(p))
     except ValueError as e:
         return jsonify(success=False, message=str(e))
     row = db.fetch_one(

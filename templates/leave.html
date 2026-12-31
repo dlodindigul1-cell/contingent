@@ -40,6 +40,7 @@ main{max-width:520px;margin:16px auto;padding:0 12px 40px}
 .box{background:#fff;border-radius:12px;box-shadow:0 2px 8px rgba(15,42,92,.12);padding:14px}
 .back{display:inline-block;margin-bottom:10px;background:#fff;border:1px solid var(--line);border-radius:8px;padding:6px 12px;font:inherit;cursor:pointer}
 label{display:block;font-weight:700;margin:12px 0 4px}
+input[readonly]{background:#eef1f6!important;color:var(--muted);pointer-events:none}
 select,input[type=date],input[type=number]{width:100%;font:inherit;font-size:1rem;padding:10px;border:1px solid var(--line);border-radius:8px;background:#fff}
 .sub{background:#f2f7ff;border:1px solid #cfe0f7;border-radius:10px;padding:10px 12px;margin-top:12px}
 .sub h4{margin:0 0 6px;color:var(--navy);font-size:.95rem}
@@ -113,12 +114,13 @@ textarea,input[type=text]{width:100%;font:inherit;font-size:1rem;padding:10px;bo
       <label class="opt"><input type="radio" name="dp" value="FULL"> முழு நாள்</label>
     </div>
 
-    <div class="sub hide" id="subRel"><h4>வரையறுக்கப்பட்ட விடுப்பு — அனுமதிக்கப்பட்ட நாளைத் தேர்ந்தெடுக்கவும் (ஒரு நாள் மட்டும்)</h4>
-      <select id="rRel"><option value="">-- வரையறுக்கப்பட்ட விடுப்பு நாளைத் தேர்வு செய்யவும் --</option></select></div>
+    <div class="sub hide" id="subRel"><h4>வரையறுக்கப்பட்ட விடுப்பு நாள் (தானாகத் தேர்வானது)</h4><div id="relInfo"></div></div>
 
     <div id="dateWrap" class="hide">
-      <label for="rStart" id="lStart">தொடக்க தேதி *</label><input type="date" id="rStart">
-      <div id="endWrap"><label for="rEnd">முடிவு தேதி *</label><input type="date" id="rEnd"></div>
+      <div id="numWrap" class="hide"><label for="rNum" id="lNum">எத்தனை நாட்கள் விடுப்பு? *</label><input type="number" id="rNum" min="1" step="1" inputmode="numeric"></div>
+      <label for="rStart" id="lStart">தேதி முதல் *</label><input type="date" id="rStart">
+      <div id="endWrap"><label for="rEnd">தேதி வரை (தானாக)</label><input type="date" id="rEnd" readonly tabindex="-1"></div>
+      <div class="info" id="spanInfo"></div>
     </div>
     <div class="info" id="balInfo"></div>
     <button class="btn" id="rSubmit" type="button">விடுப்பைப் பதிவு செய்</button>
@@ -175,6 +177,7 @@ textarea,input[type=text]{width:100%;font:inherit;font-size:1rem;padding:10px;bo
 </section>
 </main>
 
+<script src="/static/today_card.js"></script>
 <script>
 const $ = s => document.querySelector(s);
 const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -235,7 +238,8 @@ const rLib = $('#rLib'), rStaff = $('#rStaff'), rType = $('#rType');
 function chosen(name){ const x = document.querySelector('input[name=' + name + ']:checked'); return x ? x.value : ''; }
 function resetForm(){
   ['#subPerm', '#subCasual', '#subRel', '#dateWrap', '#slotWrap'].forEach(s => $(s).classList.add('hide'));
-  $('#rRel').innerHTML = '<option value="">-- வரையறுக்கப்பட்ட விடுப்பு நாளைத் தேர்வு செய்யவும் --</option>';
+  spanSeq++; $('#relInfo').textContent = ''; $('#spanInfo').textContent = ''; $('#rNum').value = '';
+  $('#numWrap').classList.add('hide'); $('#rStart').readOnly = false;
   document.querySelectorAll('input[type=radio]').forEach(x => { x.checked = false; x.closest('label').classList.remove('hide'); });
   $('#dailyNote').classList.add('hide');
   $('#rStart').value = ''; $('#rEnd').value = ''; $('#balInfo').textContent = ''; $('#rMsg').innerHTML = '';
@@ -260,21 +264,54 @@ rType.addEventListener('change', async () => {
   $('#subCasual').classList.toggle('hide', t !== 'casual');
   if (t === 'casual') applyCasualRule();
   $('#subRel').classList.toggle('hide', t !== 'religious');
-  $('#endWrap').classList.toggle('hide', t === 'permission' || t === 'casual' || t === 'religious');
-  $('#lStart').textContent = (t === 'permission' || t === 'casual') ? 'தேதி *' : 'தொடக்க தேதி *';
+  const long = t === 'earned' || t === 'medical';
+  $('#endWrap').classList.toggle('hide', !long);
+  $('#numWrap').classList.toggle('hide', !long);
+  $('#lStart').textContent = long ? 'தேதி முதல் *' : 'தேதி';
+  if (long) $('#lNum').textContent = 'எத்தனை நாட்கள் ' + TYPES[t] + '? *';
+  if (t === 'casual') applyCasualRule();
+  const seq = spanSeq;
+  if (t === 'permission'){
+    const j = await api('/leave/api/server-date');
+    if (seq !== spanSeq || !j.success) return;
+    $('#rStart').value = j.today; $('#rStart').readOnly = true;
+  }
   if (t === 'religious'){
-    const j = await api('/leave/api/religious');
-    if (j.success && j.rows.length) $('#rRel').insertAdjacentHTML('beforeend', j.rows.map(r => '<option value="' + esc(r.date) + '">' + esc(fmt(r.date)) + (r.name ? ' · ' + esc(r.name) : '') + '</option>').join(''));
-    else $('#rRel').innerHTML = '<option value="">வரையறுக்கப்பட்ட விடுப்புத் தேதிகள் ஏற்றப்படவில்லை</option>';
+    $('#relInfo').textContent = 'ஏற்றப்படுகிறது…';
+    const j = await api('/leave/api/next-religious?staff_id=' + rStaff.value);
+    if (seq !== spanSeq) return;
+    $('#relInfo').innerHTML = j.success ? '<b>' + esc(fmt(j.date)) + '</b>' + (j.name ? ' · ' + esc(j.name) : '') : esc(j.message);
+    $('#rStart').value = j.success ? j.date : '';
   }
   showBalance();
 });
+let spanSeq = 0;
+/* தற்செயல் முழு நாள்: நாட்கள் எண்ணிக்கை கேட்டு, "வரை" தேதியைக் காட்டும் */
+function fullDayFields(full){
+  $('#numWrap').classList.toggle('hide', !full); $('#endWrap').classList.toggle('hide', !full);
+  $('#lNum').textContent = 'எத்தனை நாட்கள் தற்செயல் விடுப்பு? *';
+  $('#lStart').textContent = full ? 'தேதி முதல் *' : 'தேதி *';
+}
+async function fillEnd(){
+  const seq = ++spanSeq, t = rType.value;
+  $('#rEnd').value = ''; $('#spanInfo').textContent = '';
+  const long = t === 'earned' || t === 'medical' || (t === 'casual' && chosen('dp') === 'FULL');
+  if (!long || !$('#rStart').value || !$('#rNum').value) return;
+  const j = await api('/leave/api/span?type=' + t + '&start=' + $('#rStart').value + '&num=' + encodeURIComponent($('#rNum').value));
+  if (seq !== spanSeq) return;
+  if (!j.success){ $('#spanInfo').textContent = '⚠️ ' + j.message; return; }
+  $('#rEnd').value = j.end;
+  $('#spanInfo').textContent = 'விடுப்புக் கணக்கில் சேரும் நாட்கள்: ' + j.days +
+    (t === 'casual' && j.calendar > j.days ? ' (இடையிலுள்ள விடுமுறைகள் சேரவில்லை)' : '') +
+    (t !== 'casual' && j.days < j.calendar ? ' (கடைசியில் வரும் விடுமுறை கணக்கில் சேராது)' : '');
+}
+$('#rNum').addEventListener('input', fillEnd);
 /* தினக்கூலிப் பணியாளர்: தற்செயல் விடுப்பு முழு நாள் மட்டும் (முற்பகல் / பிற்பகல் மறைக்கப்படும்) */
 function applyCasualRule(){
   const full = !!(curStaff && curStaff.fullDayOnly);
   document.querySelectorAll('input[name=dp]').forEach(x => {
     const lab = x.closest('label'); if (x.value !== 'FULL') lab.classList.toggle('hide', full);
-    if (full && x.value === 'FULL'){ x.checked = true; $('#endWrap').classList.remove('hide'); }
+    if (full && x.value === 'FULL'){ x.checked = true; fullDayFields(true); }
   });
   $('#dailyNote').classList.toggle('hide', !full);
 }
@@ -284,10 +321,9 @@ document.querySelectorAll('input[name=pk]').forEach(x => x.addEventListener('cha
   $('#slotWrap').classList.remove('hide');
 }));
 document.querySelectorAll('input[name=dp]').forEach(x => x.addEventListener('change', () => {
-  $('#endWrap').classList.toggle('hide', x.value !== 'FULL'); showBalance();
+  fullDayFields(x.value === 'FULL'); fillEnd(); showBalance();
 }));
-$('#rStart').addEventListener('change', showBalance);
-$('#rRel').addEventListener('change', () => { $('#rStart').value = $('#rRel').value; $('#rEnd').value = $('#rRel').value; showBalance(); });
+$('#rStart').addEventListener('change', () => { fillEnd(); showBalance(); });
 async function showBalance(){
   if (!rStaff.value) return;
   const t = rType.value, on = $('#rStart').value;
@@ -302,10 +338,9 @@ async function showBalance(){
 }
 $('#rSubmit').addEventListener('click', async () => {
   const t = rType.value, out = $('#rMsg');
-  const body = {staff_id: +rStaff.value, leave_type: t, start_date: $('#rStart').value, end_date: $('#rEnd').value || $('#rStart').value};
+  const body = {staff_id: +rStaff.value, leave_type: t, start_date: $('#rStart').value, num_days: $('#rNum').value};
   if (!rStaff.value || !t){ out.innerHTML = '<div class="msg bad">நூலகம், பணியாளர், விடுப்பு வகையைத் தேர்ந்தெடுக்கவும்.</div>'; return; }
-  if (t === 'religious'){ body.start_date = body.end_date = $('#rRel').value; }
-  if (!body.start_date){ out.innerHTML = '<div class="msg bad">' + (t === 'religious' ? 'வரையறுக்கப்பட்ட விடுப்பு நாளைத் தேர்ந்தெடுக்கவும்.' : 'தேதியைத் தேர்ந்தெடுக்கவும்.') + '</div>'; return; }
+  if (!body.start_date){ out.innerHTML = '<div class="msg bad">' + (t === 'religious' ? 'பதிவு செய்ய வரையறுக்கப்பட்ட விடுப்பு நாள் இல்லை.' : 'தேதியைத் தேர்ந்தெடுக்கவும்.') + '</div>'; return; }
   if (t === 'permission'){ body.perm_kind = chosen('pk'); body.perm_slot = $('#rSlot').value; }
   if (t === 'casual'){ body.day_part = chosen('dp'); }
   const btn = $('#rSubmit'); btn.disabled = true;
@@ -313,6 +348,7 @@ $('#rSubmit').addEventListener('click', async () => {
   btn.disabled = false;
   if (j.success){
     out.innerHTML = '<div class="msg ok">✅ ' + esc(j.message) + '</div>'; showBalance();
+    if (t === 'religious'){ $('#rStart').value = ''; $('#relInfo').textContent = 'பதிவு செய்யப்பட்டது.'; }
     if (curStaff && !curStaff.daily && ['casual', 'religious', 'earned', 'medical'].includes(t)){
       await askApply(j.id, out);
     }
