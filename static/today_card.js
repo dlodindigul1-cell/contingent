@@ -19,7 +19,9 @@
       close();
       bg = document.createElement('div'); bg.className = 'tc-bg';
       bg.innerHTML = '<div class="tc" role="dialog" aria-modal="true"><h3><span>📅 ' + esc(j.date.split('-').reverse().join('/')) + ' — விடுப்பில் ' + j.count + ' பேர்</span><button type="button">✖ மூடு</button></h3><ol>' +
-        j.rows.map(function(r){ return '<li><b>' + esc(r.label) + '</b><small>' + esc(r.library) + '</small><small>' + esc(r.typeLabel) + ' · ' + esc(r.detail) + '</small></li>'; }).join('') + '</ol></div>';
+        j.rows.map(function(r){ return {r: r, name: String(r.label || '').replace(/\s*-\s*\d+\s*$/, '')}; })
+          .sort(function(a, b){ return a.name.localeCompare(b.name, 'en', {sensitivity: 'base'}); })
+          .map(function(x){ var r = x.r; return '<li><b>' + esc(x.name) + '</b><small>' + esc(r.library) + '</small><small>' + esc(r.typeLabel) + ' · ' + esc(r.detail) + '</small></li>'; }).join('') + '</ol></div>';
       bg.addEventListener('click', function(e){ if (e.target === bg || e.target.closest('button')) close(); });
       document.body.appendChild(bg);
       bg.querySelector('button').focus();
